@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chess Video to PGN</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="eyebrow">LOCAL CHESS TOOLS</div><h1>Chess Video to PGN</h1><p>Convert a Duolingo chess recording into a reviewable game score.</p></header>
+<main>
+<section class="panel">
+<h2>1. Load and calibrate</h2>
+<label class="upload">Choose MP4 or other video <input id="file" type="file" accept="video/*"></label>
+<p id="filename" class="muted">Your video stays in this browser.</p>
+<video id="video" preload="auto" muted playsinline></video>
+<div class="stage"><canvas id="view" width="800" height="450"></canvas></div>
+<div class="transport"><button id="play">Play / pause</button><input id="seek" type="range" min="0" max="1" step=".01" value="0"><span id="time">0.00 s</span></div>
+<p>Drag a rectangle around the entire 8 × 8 board, excluding labels outside it. Seek to the initial position before starting.</p>
+<div class="controls"><label>Bottom side <select id="orientation"><option value="w">White</option><option value="b">Black</option></select></label><button id="start">Set initial position here</button></div>
+<p id="calibration" class="muted">No board selected.</p>
+</section>
+<section class="panel">
+<h2>2. Extract and review</h2>
+<div class="controls"><label>Sample interval <select id="interval"><option value=".25">0.25 s</option><option value=".5" selected>0.5 s</option><option value="1">1 s</option></select></label><button class="primary" id="scan">Scan video</button><button id="stop">Stop</button></div>
+<p id="status" role="status">Load a video to begin.</p>
+<progress id="progress" value="0" max="1"></progress>
+<div class="review" id="review" hidden>
+<h3>Review this position</h3><p id="reason"></p>
+<label>Legal move <select id="choices"></select></label>
+<div class="controls"><button class="primary" id="accept">Accept move</button><button id="skip">No move / skip frame</button></div>
+<p class="muted">Compare the video frame with the board below. If multiple moves were missed, seek to a clearer frame or enter moves one at a time.</p>
+</div>
+<div id="board" class="board" aria-label="Reconstructed chess position"></div>
+<div class="controls"><button id="undo">Undo move</button><label>Enter legal move <select id="manual"></select></label><button id="add">Add</button><button id="sync">Use current frame as reference</button></div>
+<h3>Move list</h3><div id="moves" class="moves">No moves yet.</div>
+</section>
+<section class="panel output">
+<h2>3. Export PGN</h2>
+<div class="controls"><label>Result <select id="result"><option>*</option><option>1-0</option><option>0-1</option><option>1/2-1/2</option></select></label><button id="download" class="primary">Download .pgn</button><button id="copy">Copy PGN</button></div>
+<textarea id="pgn" readonly rows="7" aria-label="PGN output"></textarea>
+<p class="muted">Check the move list before exporting. Video transitions, overlays and missed frames can cause errors.</p>
+</section>
+</main>
+<script src="chess.js"></script><script src="app.js"></script>
+</body></html>
