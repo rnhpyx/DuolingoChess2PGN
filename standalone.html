@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chess Video to PGN</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101820;color:#e8eff1;font:15px/1.5 system-ui,sans-serif}header,main{max-width:1050px;margin:auto;padding:24px}header{padding-bottom:0}.eyebrow{color:#78d6ad;font-size:11px;letter-spacing:.18em;font-weight:700}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;margin:8px 0}h2{margin:0 0 16px;font-size:21px}h3{margin:20px 0 8px}p{margin:8px 0 14px}main{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}.panel{min-width:0;background:#192630;border:1px solid #30434c;border-radius:14px;padding:20px}.output{grid-column:1/-1}.muted{color:#a9bbc4;font-size:13px}button,select,.upload{font:inherit;border:1px solid #46606b;background:#243741;color:inherit;border-radius:8px;padding:8px 12px}button,.upload{cursor:pointer}button:hover,.upload:hover{border-color:#83d9b2}button:disabled{opacity:.45;cursor:default}.primary,.upload{background:#76d5a7;color:#10251c;font-weight:650;border-color:transparent}.upload{display:inline-block}.upload input{display:block;font-size:12px;margin-top:6px;max-width:100%;color:#10251c}.stage{position:relative;background:#0b1116;border-radius:8px;overflow:hidden;line-height:0}canvas{width:100%;height:auto;touch-action:none;cursor:crosshair}video{display:none}.transport,.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.transport input{flex:1;min-width:70px}input[type=range],progress{accent-color:#76d5a7}label{font-size:13px}select{padding:6px 8px;max-width:100%}progress{width:100%;height:9px}.board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;max-width:390px;margin:14px auto;border:3px solid #344952}.cell{display:grid;place-items:center;font-family:'Segoe UI Symbol','Arial Unicode MS',serif;font-size:clamp(20px,3.5vw,40px);line-height:1;color:#142128}.light{background:#e4d8bd}.dark{background:#719c85}.last{box-shadow:inset 0 0 0 3px #f8cb55}.review{padding:12px;background:#373528;border:1px solid #81754a;border-radius:8px}.review h3{margin-top:0}.moves{max-height:180px;overflow:auto;background:#111c23;border-radius:8px;padding:10px;font-family:ui-monospace,monospace}textarea{width:100%;resize:vertical;background:#101b22;color:#e8eff1;border:1px solid #40545d;border-radius:8px;padding:12px;font:14px/1.5 ui-monospace,monospace}#time{font-size:12px;white-space:nowrap}@media(max-width:760px){main{grid-template-columns:1fr;padding:12px}.output{grid-column:auto}header{padding:16px}.cell{font-size:clamp(24px,7vw,42px)}}
+button.move{padding:1px 4px;border:0;background:transparent;color:#a8e5c5;font:inherit}button.move:hover{text-decoration:underline}
+
+</style>
+</head>
+<body>
+<header><div class="eyebrow">LOCAL CHESS TOOLS</div><h1>Chess Video to PGN</h1><p>Convert a Duolingo chess recording into a reviewable game score.</p></header>
+<main>
+<section class="panel">
+<h2>1. Load and calibrate</h2>
+<label class="upload">Choose MP4 or other video <input id="file" type="file" accept="video/*"></label>
+<p id="filename" class="muted">Your video stays in this browser.</p>
+<video id="video" preload="auto" muted playsinline></video>
+<div class="stage"><canvas id="view" width="800" height="450"></canvas></div>
+<div class="transport"><button id="play">Play / pause</button><input id="seek" type="range" min="0" max="1" step=".01" value="0"><span id="time">0.00 s</span></div>
+<p>Drag a rectangle around the entire 8 × 8 board, excluding labels outside it. Seek to the initial position before starting.</p>
+<div class="controls"><label>Bottom side <select id="orientation"><option value="w">White</option><option value="b">Black</option></select></label><button id="start">Set initial position here</button></div>
+<p id="calibration" class="muted">No board selected.</p>
+</section>
+<section class="panel">
+<h2>2. Extract and review</h2>
+<div class="controls"><button class="primary" id="scan">Scan video</button><button id="stop">Stop</button></div>
+<p class="muted">The scanner reads MP4 frame timing automatically. Keep the original recording at normal speed. Scanning can take longer than playback.</p>
+<p id="status" role="status">Load a video to begin.</p>
+<progress id="progress" value="0" max="1"></progress>
+<div class="review" id="review" hidden>
+<h3>Review this position</h3><p id="reason"></p>
+<label>Legal move <select id="choices"></select></label>
+<div class="controls"><button class="primary" id="accept">Accept move</button><button id="skip">No move / skip frame</button></div>
+<p class="muted">Compare the video frame with the board below. If multiple moves were missed, seek to a clearer frame or enter moves one at a time.</p>
+</div>
+<div id="board" class="board" aria-label="Reconstructed chess position"></div>
+<div class="controls"><button id="undo">Undo move</button><label>Enter legal move <select id="manual"></select></label><button id="add">Add</button><button id="sync">Use current frame as reference</button></div>
+<h3>Move list</h3><div id="moves" class="moves">No moves yet.</div>
+</section>
+<section class="panel output">
+<h2>3. Export PGN</h2>
+<div class="controls"><label>Result <select id="result"><option>*</option><option>1-0</option><option>0-1</option><option>1/2-1/2</option></select></label><button id="download" class="primary">Download .pgn</button><button id="copy">Copy PGN</button></div>
+<textarea id="pgn" readonly rows="7" aria-label="PGN output"></textarea>
+<p class="muted">Check the move list before exporting. Video transitions, overlays and missed frames can cause errors.</p>
+</section>
+</main>
+<script>
+// Standard chess move generation and SAN.
+const Chess = (() => {
+  const file = i => i % 8, rank = i => Math.floor(i / 8);
+  const square = i => 'abcdefgh'[file(i)] + (8-rank(i));
+  const color = p => !p ? null : p === p.toUpperCase() ? 'w' : 'b';
+  const other = c => c === 'w' ? 'b' : 'w';
+  function initial() { return { b: [...'rnbqkbnrpppppppp', ...Array(32).fill(''), ...'PPPPPPPPRNBQKBNR'], turn:'w', rights:'KQkq', ep:-1, half:0, full:1 }; }
+  function attacks(b, i, by) {
+    const r=rank(i), f=file(i);
+    for (const [dr,df] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
+      let y=r+dr,x=f+df,d=1;
+      while(y>=0&&y<8&&x>=0&&x<8) {
+        const p=b[y*8+x];
+        if(p) { if(color(p)===by && ('bq'.includes(p.toLowerCase()) || (d===1 && (p.toLowerCase()==='k' || (p.toLowerCase()==='p' && dr===(by==='w'?1:-1)))))) return true; break; }
+        y+=dr;x+=df;d++;
+      }
+    }
+    for(const [dr,df] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      let y=r+dr,x=f+df,d=1;
+      while(y>=0&&y<8&&x>=0&&x<8) {
+        const p=b[y*8+x];
+        if(p) {if(color(p)===by && ('rq'.includes(p.toLowerCase()) || (d===1&&p.toLowerCase()==='k'))) return true; break;}
+        y+=dr;x+=df;d++;
+      }
+    }
+    for(const [dr,df] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+      let y=r+dr,x=f+df;
+      if(y>=0&&y<8&&x>=0&&x<8&&b[y*8+x]===(by==='w'?'N':'n')) return true;
+    }
+    return false;
+  }
+  function apply(s,m) {
+    const b=s.b.slice(), p=b[m.from], captured=b[m.to];
+    b[m.from]=''; b[m.to]=m.promo ? (s.turn==='w'?m.promo.toUpperCase():m.promo.toLowerCase()) : p;
+    if(m.ep) b[m.to+(s.turn==='w'?8:-8)]='';
+    if(m.castle) { const rook=m.to>m.from?m.from+3:m.from-4; const dest=m.to>m.from?m.from+1:m.from-1; b[dest]=b[rook];b[rook]=''; }
+    let rights=s.rights;
+    for(const [i,c] of [[0,'q'],[7,'k'],[56,'Q'],[63,'K']]) if(m.from===i||m.to===i) rights=rights.replace(c,'');
+    if(p==='K') rights=rights.replace(/[KQ]/g,'');
+    if(p==='k') rights=rights.replace(/[kq]/g,'');
+    return {b,turn:other(s.turn),rights,ep:p.toLowerCase()==='p'&&Math.abs(m.to-m.from)===16?(m.to+m.from)/2:-1,half:p.toLowerCase()==='p'||captured?0:s.half+1,full:s.full+(s.turn==='b'?1:0)};
+  }
+  function legal(s) {
+    const moves=[], b=s.b, side=s.turn;
+    const add=(from,to,extra={})=>{ if(b[to]&&color(b[to])===side) return; if(b[to]&&b[to].toLowerCase()==='k') return;
+      if(b[from].toLowerCase()==='p'&&(rank(to)===0||rank(to)===7)) for(const promo of ['q','r','b','n']) moves.push({from,to,...extra,promo});
+      else moves.push({from,to,...extra});
+    };
+    for(let i=0;i<64;i++) if(color(b[i])===side) {
+      const p=b[i].toLowerCase(),r=rank(i),f=file(i);
+      if(p==='p') {
+        const d=side==='w'?-1:1, y=r+d;
+        if(y>=0&&y<8) {
+          if(!b[y*8+f]) {add(i,y*8+f); if(r===(side==='w'?6:1)&&!b[(r+2*d)*8+f]) add(i,(r+2*d)*8+f);}
+          for(const x of [f-1,f+1]) if(x>=0&&x<8) {const t=y*8+x; if(b[t]&&color(b[t])!==side) add(i,t); else if(t===s.ep) add(i,t,{ep:true});}
+        }
+      } else if(p==='n') {
+        for(const [dy,dx] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {const y=r+dy,x=f+dx;if(y>=0&&y<8&&x>=0&&x<8) add(i,y*8+x);}
+      } else {
+        const dirs=[];
+        if('bqk'.includes(p)) dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+        if('rqk'.includes(p)) dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+        for(const [dy,dx] of dirs) {let y=r+dy,x=f+dx;while(y>=0&&y<8&&x>=0&&x<8) {const t=y*8+x;add(i,t);if(b[t]||p==='k') break;y+=dy;x+=dx;}}
+        if(p==='k'&&i===(side==='w'?60:4)&&!attacks(b,i,other(side))) {
+          const opts=side==='w'?[[ 'K',3,2,[1,2] ],['Q',-4,-2,[-1,-2,-3]]]:[['k',3,2,[1,2]],['q',-4,-2,[-1,-2,-3]]];
+          for(const [right,rd,kd,empty] of opts) if(s.rights.includes(right)&&b[i+rd]===(side==='w'?'R':'r')&&empty.every(d=>!b[i+d])&&[Math.sign(kd),kd].every(d=>!attacks(b,i+d,other(side)))) add(i,i+kd,{castle:true});
+        }
+      }
+    }
+    return moves.filter(m=>{const n=apply(s,m), k=n.b.indexOf(side==='w'?'K':'k');return k>=0&&!attacks(n.b,k,other(side));});
+  }
+  function san(s,m,all=legal(s)) {
+    const p=s.b[m.from].toUpperCase(), capture=!!s.b[m.to]||m.ep;
+    let out='';
+    if(m.castle) out=m.to>m.from?'O-O':'O-O-O';
+    else {
+      if(p!=='P') {
+        out=p;
+        const rivals=all.filter(a=>a.to===m.to&&a.from!==m.from&&s.b[a.from].toUpperCase()===p);
+        if(rivals.length) out+=rivals.every(a=>file(a.from)!==file(m.from))?'abcdefgh'[file(m.from)]:rivals.every(a=>rank(a.from)!==rank(m.from))?String(8-rank(m.from)):square(m.from);
+      } else if(capture) out='abcdefgh'[file(m.from)];
+      out+=(capture?'x':'')+square(m.to)+(m.promo?'='+m.promo.toUpperCase():'');
+    }
+    const n=apply(s,m), k=n.b.indexOf(n.turn==='w'?'K':'k');
+    if(attacks(n.b,k,other(n.turn))) out+=legal(n).length?'+':'#';
+    return out;
+  }
+  return {initial,legal,apply,san,square,color,attacks};
+})();
+if(typeof module!=='undefined') module.exports=Chess;
+
+</script><script>
+// Square descriptors remove the local board color before comparing piece shapes.
+const Vision = (() => {
+  const N=20, W=N*8, CHANNELS=2;
+  const median=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)];
+  function describe(rgba,bottom) {
+    const squares=[];
+    for(let i=0;i<64;i++){
+      const screen=bottom==='w'?i:63-i, ox=(screen%8)*N, oy=Math.floor(screen/8)*N;
+      const border=[[],[],[]];
+      for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+        if(x!==0&&y!==0&&x!==N-1&&y!==N-1)continue;
+        const k=((oy+y)*W+ox+x)*4;
+        for(let c=0;c<3;c++)border[c].push(rgba[k+c]);
+      }
+      const bg=border.map(median), a=new Float32Array(N*N*CHANNELS);
+      for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+        const k=((oy+y)*W+ox+x)*4, j=(y*N+x)*CHANNELS;
+        const dr=rgba[k]-bg[0],dg=rgba[k+1]-bg[1],db=rgba[k+2]-bg[2];
+        a[j]=Math.min(1,Math.max(0,(Math.max(Math.abs(dr),Math.abs(dg),Math.abs(db))-10)/70));
+        a[j+1]=Math.max(-1,Math.min(1,(.299*dr+.587*dg+.114*db)/75));
+      }
+      squares.push(a);
+    }return squares;
+  }
+  function distance(a,b){
+    let sum=0;for(let i=0;i<a.length;i++)sum+=Math.abs(a[i]-b[i]);
+    return sum/a.length;
+  }
+  function train(frame,board){
+    const templates={};
+    for(let i=0;i<64;i++){
+      const p=board[i];if(!p)continue;
+      (templates[p]??=[]).push(frame[i]);
+    }
+    templates['']=[new Float32Array(N*N*CHANNELS)];
+    return templates;
+  }
+  // Cache costs for each square and piece so legal continuations can be scored cheaply.
+  function scorer(frame,templates){
+    const cache=Array.from({length:64},()=>new Map());
+    return (i,p)=>{
+      const c=cache[i];if(c.has(p))return c.get(p);
+      const samples=templates[p]||templates[''];
+      const d=Math.min(...samples.map(t=>distance(frame[i],t)));
+      c.set(p,d);return d;
+    };
+  }
+  return {N,W,describe,distance,train,scorer};
+})();
+if(typeof module!=='undefined')module.exports=Vision;
+
+</script><script>
+// Read MP4 sample timing locally. Unsupported containers fall back to dense seeking.
+const MP4Timing=(()=>{
+  function boxes(v,start,end){
+    const out=[];
+    for(let p=start;p+8<=end;){
+      let size=v.getUint32(p),header=8;
+      const type=String.fromCharCode(...new Uint8Array(v.buffer,v.byteOffset+p+4,4));
+      if(size===1){if(p+16>end)break;size=Number(v.getBigUint64(p+8));header=16;}
+      if(size===0)size=end-p;
+      if(!Number.isSafeInteger(size)||size<header||p+size>end)break;
+      out.push({type,start:p+header,end:p+size});p+=size;
+    }return out;
+  }
+  const child=(v,b,type)=>boxes(v,b.start,b.end).find(x=>x.type===type);
+  function scale(v,b){return v.getUint32(b.start+(v.getUint8(b.start)===1?20:12));}
+  function entries(v,b,signed=false){
+    const n=v.getUint32(b.start+4), out=[];
+    if(b.start+8+n*8>b.end)throw Error('Invalid timing table');
+    for(let i=0;i<n;i++){
+      const p=b.start+8+i*8;
+      out.push([v.getUint32(p),signed?v.getInt32(p+4):v.getUint32(p+4)]);
+    }return out;
+  }
+  async function read(file){
+    try{
+      let p=0,moov=null;
+      while(p+8<=file.size){
+        const head=new DataView(await file.slice(p,p+16).arrayBuffer());
+        let size=head.getUint32(0),header=8;
+        const type=String.fromCharCode(...new Uint8Array(head.buffer,4,4));
+        if(size===1){if(head.byteLength<16)return null;size=Number(head.getBigUint64(8));header=16;}
+        if(size===0)size=file.size-p;
+        if(!Number.isSafeInteger(size)||size<header||p+size>file.size)return null;
+        if(type==='moov'){
+          if(size>128*1024*1024)return null;
+          const buf=await file.slice(p+header,p+size).arrayBuffer();
+          moov=new DataView(buf);break;
+        }
+        p+=size;
+      }
+      if(!moov)return null;
+      const v=moov, root={start:0,end:v.byteLength}, mvhd=child(v,root,'mvhd');
+      const movieScale=mvhd?scale(v,mvhd):0;
+      for(const trak of boxes(v,0,v.byteLength).filter(b=>b.type==='trak')){
+        const mdia=child(v,trak,'mdia');if(!mdia)continue;
+        const hdlr=child(v,mdia,'hdlr'),mdhd=child(v,mdia,'mdhd');
+        if(!hdlr||!mdhd||v.getUint32(hdlr.start+8)!==0x76696465)continue;
+        const timescale=scale(v,mdhd), minf=child(v,mdia,'minf'), stbl=minf&&child(v,minf,'stbl');
+        const stts=stbl&&child(v,stbl,'stts'),ctts=stbl&&child(v,stbl,'ctts');
+        if(!timescale||!stts)return null;
+        const durations=entries(v,stts), count=durations.reduce((n,[c])=>n+c,0);
+        if(!count||count>5000000)return null;
+        const offsets=new Array(count).fill(0);
+        if(ctts){
+          let i=0;
+          for(const [n,off] of entries(v,ctts,v.getUint8(ctts.start)===1)){
+            if(i+n>count)return null;
+            offsets.fill(off,i,i+n);i+=n;
+          }
+          if(i!==count)return null;
+        }
+        let mediaStart=0,lead=0;
+        const edts=child(v,trak,'edts'),elst=edts&&child(v,edts,'elst');
+        if(elst){
+          const version=v.getUint8(elst.start), n=v.getUint32(elst.start+4);
+          let q=elst.start+8, edits=0;
+          for(let i=0;i<n;i++){
+            const wide=version===1, len=wide?20:12;if(q+len>elst.end)return null;
+            const dur=wide?Number(v.getBigUint64(q)):v.getUint32(q);
+            const mt=wide?Number(v.getBigInt64(q+8)):v.getInt32(q+4);
+            if(mt===-1){if(!movieScale||edits)return null;lead+=dur/movieScale;}
+            else {mediaStart=mt;edits++;}
+            q+=len;
+          }
+          if(edits>1)return null;
+        }
+        const times=[];let dts=0,i=0;
+        for(const [n,delta] of durations)for(let j=0;j<n;j++){
+          const t=(dts+offsets[i++]-mediaStart+delta/2)/timescale+lead;
+          if(t>=0&&delta>0)times.push(t);
+          dts+=delta;
+        }
+        return times.sort((a,b)=>a-b);
+      }
+    }catch{}
+    return null;
+  }
+  return {read};
+})();
+if(typeof module!=='undefined')module.exports=MP4Timing;
+
+</script><script>
+const $ = id => document.getElementById(id);
+const video=$('video'), canvas=$('view'), ctx=canvas.getContext('2d',{willReadFrequently:true});
+const sample=document.createElement('canvas'); sample.width=Vision.W; sample.height=Vision.W;
+const sc=sample.getContext('2d',{willReadFrequently:true});
+let rect=null, drag=null, state=Chess.initial(), history=[], baseline=null, baseTime=0, cursor=0;
+let running=false, stopRequested=false, pending=null, loaded=false, url=null, bottom='w', templates=null;
+let timingPromise=Promise.resolve(null), frameTimes=null;
+const glyph={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+function status(s){$('status').textContent=s;}
+function draw(){
+  if(loaded && video.readyState>=2) ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  else {ctx.fillStyle='#0b1116';ctx.fillRect(0,0,canvas.width,canvas.height);}
+  const r=drag||rect;
+  if(r){ctx.strokeStyle='#76f0af';ctx.lineWidth=Math.max(2,canvas.width/350);ctx.strokeRect(r.x,r.y,r.w,r.h);
+    ctx.globalAlpha=.35;ctx.lineWidth=Math.max(1,canvas.width/800);
+    for(let i=1;i<8;i++){ctx.beginPath();ctx.moveTo(r.x+r.w*i/8,r.y);ctx.lineTo(r.x+r.w*i/8,r.y+r.h);ctx.moveTo(r.x,r.y+r.h*i/8);ctx.lineTo(r.x+r.w,r.y+r.h*i/8);ctx.stroke();}ctx.globalAlpha=1;}
+  $('time').textContent=(video.currentTime||0).toFixed(2)+' s';$('seek').value=video.currentTime||0;
+}
+function playback(){
+  if(!video.paused&&!running)draw();
+  requestAnimationFrame(playback);
+}
+requestAnimationFrame(playback);
+function point(e){const b=canvas.getBoundingClientRect();return {x:Math.max(0,Math.min(canvas.width,(e.clientX-b.left)*canvas.width/b.width)),y:Math.max(0,Math.min(canvas.height,(e.clientY-b.top)*canvas.height/b.height))};}
+let origin=null;
+canvas.onpointerdown=e=>{if(!loaded||running)return;origin=point(e);drag={...origin,w:0,h:0};canvas.setPointerCapture(e.pointerId);};
+canvas.onpointermove=e=>{if(!origin)return;const p=point(e);drag={x:Math.min(origin.x,p.x),y:Math.min(origin.y,p.y),w:Math.abs(p.x-origin.x),h:Math.abs(p.y-origin.y)};draw();};
+canvas.onpointerup=e=>{if(!origin)return;origin=null;if(drag&&drag.w>=16&&drag.h>=16){rect=drag;baseline=null;pending=null;$('review').hidden=true;$('calibration').textContent='Board selected. Set the initial position to continue.';}drag=null;draw();};
+canvas.onpointercancel=()=>{origin=null;drag=null;draw();};
+$('file').onchange=()=>{
+  const f=$('file').files[0];if(!f)return;
+  stopRequested=true; if(running)return;
+  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);loaded=false;rect=null;baseline=null;pending=null;
+  frameTimes=null;timingPromise=MP4Timing.read(f);
+  state=Chess.initial();history=[];cursor=0;$('review').hidden=true;$('calibration').textContent='No board selected.';
+  $('filename').textContent=f.name;video.src=url;render();
+};
+video.onloadeddata=()=>{loaded=true;canvas.width=video.videoWidth;canvas.height=video.videoHeight;$('seek').max=video.duration;draw();status('Select the board and seek to the initial position.');};
+video.onerror=()=>status('This browser cannot decode the video. Try an H.264 MP4.');
+video.ontimeupdate=draw;video.onseeked=draw;video.onplay=()=>{$('play').textContent='Pause';};video.onpause=()=>{$('play').textContent='Play / pause';};
+$('play').onclick=()=>{if(!loaded||running)return;if(video.paused)video.play().catch(()=>status('Playback failed.'));else video.pause();};
+$('seek').oninput=()=>{if(loaded&&!running){video.pause();video.currentTime=Number($('seek').value);}};
+async function seek(t){
+  t=Math.max(0,Math.min(t,video.duration-.001));
+  if(Math.abs(video.currentTime-t)<.001&&video.readyState>=2)return;
+  await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{video.removeEventListener('seeked',done);reject(Error('Video seek timed out.'));},8000);
+    function done(){clearTimeout(timer);resolve();}
+    video.addEventListener('seeked',done,{once:true});video.currentTime=t;
+  });
+}
+// Normalize each square against its own background before comparing piece shapes.
+function features(){
+  if(!rect)throw Error('Select the board first.');
+  sc.drawImage(video,rect.x,rect.y,rect.w,rect.h,0,0,Vision.W,Vision.W);
+  return Vision.describe(sc.getImageData(0,0,Vision.W,Vision.W).data,bottom);
+}
+function distances(a,b){return a.map((v,i)=>Vision.distance(v,b[i]));}
+function ranked(frame,deep=false){
+  const cost=Vision.scorer(frame,templates), original=state.b;
+  const originalCost=original.map((p,i)=>cost(i,p));
+  function score(board){
+    let gain=0;
+    for(let i=0;i<64;i++)if(board[i]!==original[i])gain+=originalCost[i]-cost(i,board[i]);
+    return gain;
+  }
+  const all=Chess.legal(state), single=all.map(m=>{
+    const next=Chess.apply(state,m);
+    return {seq:[m],next,score:score(next.b)};
+  }).sort((a,b)=>b.score-a.score);
+  let options=single;
+  if(deep){
+    const pairs=[];
+    for(const a of single)for(const m of Chess.legal(a.next)){
+      const next=Chess.apply(a.next,m);
+      pairs.push({seq:[...a.seq,m],next,score:score(next.b)-.045});
+    }
+    pairs.sort((a,b)=>b.score-a.score);
+    const triples=[];
+    // Extend the strongest two-ply candidates when a recording skipped a position.
+    for(const a of pairs.slice(0,12))for(const m of Chess.legal(a.next)){
+      const next=Chess.apply(a.next,m);
+      triples.push({seq:[...a.seq,m],next,score:score(next.b)-.09});
+    }
+    options=[...single,...pairs,...triples].sort((a,b)=>b.score-a.score);
+  }
+  return options.slice(0,12).map(o=>{
+    let s=state;const names=[];
+    for(const m of o.seq){names.push(Chess.san(s,m));s=Chess.apply(s,m);}
+    return {...o,san:names.join(' '),names};
+  });
+}
+function record(m,frame,t,batch=null){
+  const legal=Chess.legal(state), san=Chess.san(state,m,legal);
+  history.push({state,baseline,baseTime,cursor:frame||batch?baseTime:cursor,san,m,batch});
+  state=Chess.apply(state,m);
+  if(frame){baseline=frame;baseTime=t;cursor=t;}
+  pending=null;$('review').hidden=true;render();
+}
+function recordSequence(seq,frame,t){
+  const batch=Symbol('sequence');
+  seq.forEach((m,i)=>record(m,i===seq.length-1?frame:null,t,batch));
+}
+function explains(option,d){
+  // A move must account for the squares that changed since the last position.
+  return d.every((v,i)=>v<.075||option.next.b[i]!==state.b[i]);
+}
+function render(){
+  const board=$('board');board.replaceChildren();
+  const last=history.at(-1)?.m;
+  for(let j=0;j<64;j++){
+    const i=bottom==='w'?j:63-j, el=document.createElement('div');
+    el.className='cell '+((Math.floor(i/8)+i%8)%2?'dark':'light')+(last&&(i===last.from||i===last.to)?' last':'');
+    el.textContent=glyph[state.b[i]]||'';el.title=Chess.square(i);board.append(el);
+  }
+  const legal=Chess.legal(state), select=$('manual');select.replaceChildren();
+  legal.map(m=>({m,san:Chess.san(state,m,legal)})).sort((a,b)=>a.san.localeCompare(b.san)).forEach(({m,san})=>{
+    const o=new Option(san+' ('+Chess.square(m.from)+'–'+Chess.square(m.to)+')',JSON.stringify(m));select.add(o);
+  });
+  const tokens=[];
+  history.forEach((h,i)=>{if(i%2===0)tokens.push((Math.floor(i/2)+1)+'.');tokens.push(h.san);});
+  const list=$('moves');list.replaceChildren();
+  if(!history.length)list.textContent='No moves yet.';
+  history.forEach((h,i)=>{
+    if(i%2===0)list.append(document.createTextNode((Math.floor(i/2)+1)+'. '));
+    const button=document.createElement('button');button.className='move';button.textContent=h.san;
+    button.title='Seek to reference before this move';
+    button.disabled=running||!loaded;
+    button.onclick=async()=>{if(running)return;video.pause();await seek(h.baseTime).catch(()=>{});};
+    list.append(button,document.createTextNode(' '));
+  });
+  const result=$('result').value;
+  $('pgn').value='[Event "Duolingo Chess"]\n[Site "Duolingo"]\n[Date "????.??.??"]\n[Round "?"]\n[White "?"]\n[Black "?"]\n[Result "'+result+'"]\n\n'+(tokens.length?tokens.join(' ')+' ':'')+result+'\n';
+  $('progress').value=loaded&&video.duration?Math.min(1,cursor/video.duration):0;
+  $('undo').disabled=!history.length||running;
+  $('add').disabled=!legal.length||running;
+  for(const id of ['file','start','orientation','scan','sync','seek','play'])$(id).disabled=running;
+  $('stop').disabled=!running;
+}
+$('start').onclick=()=>{
+  if(!loaded||!rect||running){status('Load a video and select the board first.');return;}
+  if(video.seeking){status('Wait for the current video seek to finish.');return;}
+  video.pause();bottom=$('orientation').value;state=Chess.initial();history=[];pending=null;
+  baseline=features();templates=Vision.train(baseline,state.b);baseTime=cursor=video.currentTime;
+  $('review').hidden=true;$('calibration').textContent='Initial position set at '+cursor.toFixed(2)+' s.';
+  status('Ready to scan. Confirm the displayed starting position matches the video.');render();
+};
+function review(frame,t,why,options=ranked(frame,true)){
+  pending={frame,t,options};
+  $('choices').replaceChildren();
+  options.forEach((o,i)=>$('choices').add(new Option(o.san+' · '+o.seq.length+' '+(o.seq.length===1?'ply':'plies'),String(i))));
+  $('reason').textContent=why+' at '+t.toFixed(2)+' s. Suggestions include up to three moves and are ordered by visual match.';
+  $('review').hidden=false;status('Scan paused for review.');
+}
+async function scan(){
+  if(running||!loaded||!baseline||!templates){status('Set the initial position before scanning.');return;}
+  running=true;stopRequested=false;video.pause();pending=null;$('review').hidden=true;render();
+  let prev=null, stableSince=cursor;
+  try{
+    frameTimes=await timingPromise;
+    status(frameTimes?'Scanning MP4 frames.':'Scanning with 120 samples per second.');
+    const end=Math.max(0,video.duration-.001);
+    function* times(start){
+      if(frameTimes){for(const t of frameTimes)if(t>start+.0001&&t<=end)yield t;}
+      else {for(let t=start+1/120;t<end;t+=1/120)yield t;yield end;}
+    }
+    for(const t of times(cursor)){
+      if(stopRequested)break;
+      await seek(t);const frame=features();
+      const motion=prev?Math.max(...distances(prev,frame)):Infinity;
+      if(motion>.045)stableSince=t;
+      const stable=t-stableSince>=.065;
+      const d=distances(baseline,frame), sorted=d.slice().sort((a,b)=>b-a);
+      cursor=t;$('progress').value=t/video.duration;status('Scanning '+t.toFixed(2)+' / '+video.duration.toFixed(2)+' s');
+      if(stable&&sorted[0]>.075&&sorted[1]>.045){
+        const opts=ranked(frame), best=opts[0], second=opts[1];
+        if(best&&best.score>.055&&(!second||best.score-second.score>.025)&&!best.seq[0].promo&&explains(best,d)){
+          record(best.seq[0],frame,t);
+          stableSince=t;
+        }else if(t-stableSince>.18){
+          const candidates=ranked(frame,true), first=candidates[0], runner=candidates[1];
+          if(first&&first.seq.length>1&&first.score>.10&&(!runner||first.score-runner.score>.035)&&
+              !first.seq.some(m=>m.promo)&&explains(first,d)){
+            recordSequence(first.seq,frame,t);stableSince=t;
+          }else{
+            review(frame,t,'The position needs verification',candidates);break;
+          }
+        }
+      }
+      prev=frame;
+    }
+    if(!pending){
+      if(!stopRequested)cursor=end;
+      status(stopRequested?'Scan stopped. Resume to continue.':'Scan finished. Review the move list before export.');
+    }
+  }catch(e){status(e.message+' Resume after checking the video.');}
+  finally{running=false;render();}
+}
+$('scan').onclick=scan;$('stop').onclick=()=>{stopRequested=true;};
+$('accept').onclick=()=>{
+  if(!pending||running)return;
+  const o=pending.options[Number($('choices').value)];if(!o)return;
+  const {frame,t}=pending;
+  recordSequence(o.seq,frame,t);
+  status('Move sequence accepted. Resume scanning.');
+};
+$('skip').onclick=()=>{if(!pending||running)return;cursor=pending.t;pending=null;$('review').hidden=true;status('Frame skipped. Resume scanning.');render();};
+$('add').onclick=()=>{if(running||!baseline||!$('manual').value)return;record(JSON.parse($('manual').value),null,0);status('Move added manually. Set a reference frame if the video has advanced.');};
+$('sync').onclick=()=>{if(!loaded||!rect||!baseline||running)return;video.pause();baseline=features();baseTime=cursor=video.currentTime;pending=null;$('review').hidden=true;status('Reference frame updated to the current video position.');render();};
+$('undo').onclick=async()=>{
+  if(running||!history.length)return;
+  let h=history.pop();
+  while(h.batch&&history.length&&history.at(-1).batch===h.batch)h=history.pop();
+  state=h.state;baseline=h.baseline;baseTime=h.baseTime;cursor=h.cursor;pending=null;$('review').hidden=true;
+  if(loaded)await seek(cursor).catch(()=>{});render();status('Move undone.');
+};
+$('result').onchange=render;
+$('download').onclick=()=>{const blob=new Blob([$('pgn').value],{type:'application/x-chess-pgn'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='duolingo-game.pgn';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('pgn').value);status('PGN copied.');}catch{$('pgn').select();status('PGN selected. Press Ctrl+C to copy.');}};
+render();draw();
+
+</script>
+</body></html>

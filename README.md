@@ -1,6 +1,8 @@
 # Chess Video to PGN
 
-Open [index.html](index.html) in a current Edge or Chrome browser. No installation or server is required. The video is processed locally in your browser.
+Download [standalone.html](standalone.html) and open it in a current Edge or Chrome browser. It contains the entire app and works directly from disk without installation or a server. The video is processed locally in your browser.
+
+For development, open [index.html](index.html) or run `node build-standalone.js` after changing the source files to rebuild the portable version.
 
 ## Convert a recording
 
