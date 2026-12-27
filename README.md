@@ -11,7 +11,7 @@ For development, open [index.html](index.html) or run `node build-standalone.js`
 3. Click **Set initial position here**, then **Scan video**. No changes to recording speed are needed.
 4. When scanning pauses for review, compare the frame with the reconstructed board. Select the actual legal move and click **Accept move**, or skip a frame that contains no move. Click **Scan video** to resume.
 5. If a move was missed, use **Undo move** to rewind or add a legal move manually. After manually entering moves, seek to the matching clear frame and click **Use current frame as reference** before resuming. Click a move in the list to seek to its preceding reference frame.
-6. Check the full move list, set the game result if known, and download or copy the PGN.
+6. Check the full move list, set the game result if known, and download or copy the PGN. Moves reconstructed across a video transition are marked with ≈. You can include or omit comments about these transitions in the PGN.
 
 ## Limitations
 

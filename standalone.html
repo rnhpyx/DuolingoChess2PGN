@@ -38,10 +38,12 @@ button.move{padding:1px 4px;border:0;background:transparent;color:#a8e5c5;font:i
 <div id="board" class="board" aria-label="Reconstructed chess position"></div>
 <div class="controls"><button id="undo">Undo move</button><label>Enter legal move <select id="manual"></select></label><button id="add">Add</button><button id="sync">Use current frame as reference</button></div>
 <h3>Move list</h3><div id="moves" class="moves">No moves yet.</div>
+<p id="inferred" class="muted" role="status"></p>
 </section>
 <section class="panel output">
 <h2>3. Export PGN</h2>
 <div class="controls"><label>Result <select id="result"><option>*</option><option>1-0</option><option>0-1</option><option>1/2-1/2</option></select></label><button id="download" class="primary">Download .pgn</button><button id="copy">Copy PGN</button></div>
+<label><input type="checkbox" id="annotate" checked> Include comments for inferred transitions</label>
 <textarea id="pgn" readonly rows="7" aria-label="PGN output"></textarea>
 <p class="muted">Check the move list before exporting. Video transitions, overlays and missed frames can cause errors.</p>
 </section>
@@ -375,9 +377,9 @@ function ranked(frame,deep=false){
     return {...o,san:names.join(' '),names};
   });
 }
-function record(m,frame,t,batch=null){
+function record(m,frame,t,batch=null,inferred=false){
   const legal=Chess.legal(state), san=Chess.san(state,m,legal);
-  history.push({state,baseline,baseTime,cursor:frame||batch?baseTime:cursor,san,m,batch});
+  history.push({state,baseline,baseTime,cursor:frame||batch?baseTime:cursor,san,m,batch,inferred});
   state=Chess.apply(state,m);
   if(san.endsWith('#'))$('result').value=state.turn==='w'?'0-1':'1-0';
   if(frame){baseline=frame;baseTime=t;cursor=t;}
@@ -385,7 +387,7 @@ function record(m,frame,t,batch=null){
 }
 function recordSequence(seq,frame,t){
   const batch=Symbol('sequence');
-  seq.forEach((m,i)=>record(m,i===seq.length-1?frame:null,t,batch));
+  seq.forEach((m,i)=>record(m,i===seq.length-1?frame:null,t,batch,seq.length>1));
 }
 function assess(option,d,frame){
   const cost=Vision.scorer(frame,templates), gains=[], unexplained=[];
@@ -416,17 +418,25 @@ function render(){
     const o=new Option(san+' ('+Chess.square(m.from)+'–'+Chess.square(m.to)+')',JSON.stringify(m));select.add(o);
   });
   const tokens=[];
-  history.forEach((h,i)=>{if(i%2===0)tokens.push((Math.floor(i/2)+1)+'.');tokens.push(h.san);});
+  history.forEach((h,i)=>{
+    if(i%2===0)tokens.push((Math.floor(i/2)+1)+'.');
+    tokens.push(h.san);
+    if(h.inferred&&h.batch!==history[i+1]?.batch&&$('annotate').checked)
+      tokens.push('{Inferred across a video transition}');
+  });
   const list=$('moves');list.replaceChildren();
   if(!history.length)list.textContent='No moves yet.';
   history.forEach((h,i)=>{
     if(i%2===0)list.append(document.createTextNode((Math.floor(i/2)+1)+'. '));
     const button=document.createElement('button');button.className='move';button.textContent=h.san;
-    button.title='Seek to reference before this move';
+    button.title=h.inferred?'Inferred across a video transition. Seek to preceding reference.':'Seek to reference before this move';
+    if(h.inferred)button.textContent+=' ≈';
     button.disabled=running||!loaded;
     button.onclick=async()=>{if(running)return;video.pause();await seek(h.baseTime).catch(()=>{});};
     list.append(button,document.createTextNode(' '));
   });
+  const inferredCount=history.filter(h=>h.inferred).length;
+  $('inferred').textContent=inferredCount?inferredCount+' moves inferred across transitions (marked ≈). Check these against the video.':'';
   const result=$('result').value;
   $('pgn').value='[Event "Duolingo Chess"]\n[Site "Duolingo"]\n[Date "????.??.??"]\n[Round "?"]\n[White "?"]\n[Black "?"]\n[Result "'+result+'"]\n\n'+(tokens.length?tokens.join(' ')+' ':'')+result+'\n';
   $('progress').value=loaded&&video.duration?Math.min(1,cursor/video.duration):0;
@@ -523,6 +533,7 @@ $('undo').onclick=async()=>{
   if(loaded)await seek(cursor).catch(()=>{});render();status('Move undone.');
 };
 $('result').onchange=render;
+$('annotate').onchange=render;
 $('download').onclick=()=>{const blob=new Blob([$('pgn').value],{type:'application/x-chess-pgn'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='duolingo-game.pgn';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('pgn').value);status('PGN copied.');}catch{$('pgn').select();status('PGN selected. Press Ctrl+C to copy.');}};
 render();draw();

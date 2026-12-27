@@ -34,10 +34,12 @@
 <div id="board" class="board" aria-label="Reconstructed chess position"></div>
 <div class="controls"><button id="undo">Undo move</button><label>Enter legal move <select id="manual"></select></label><button id="add">Add</button><button id="sync">Use current frame as reference</button></div>
 <h3>Move list</h3><div id="moves" class="moves">No moves yet.</div>
+<p id="inferred" class="muted" role="status"></p>
 </section>
 <section class="panel output">
 <h2>3. Export PGN</h2>
 <div class="controls"><label>Result <select id="result"><option>*</option><option>1-0</option><option>0-1</option><option>1/2-1/2</option></select></label><button id="download" class="primary">Download .pgn</button><button id="copy">Copy PGN</button></div>
+<label><input type="checkbox" id="annotate" checked> Include comments for inferred transitions</label>
 <textarea id="pgn" readonly rows="7" aria-label="PGN output"></textarea>
 <p class="muted">Check the move list before exporting. Video transitions, overlays and missed frames can cause errors.</p>
 </section>
