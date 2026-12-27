@@ -379,6 +379,7 @@ function record(m,frame,t,batch=null){
   const legal=Chess.legal(state), san=Chess.san(state,m,legal);
   history.push({state,baseline,baseTime,cursor:frame||batch?baseTime:cursor,san,m,batch});
   state=Chess.apply(state,m);
+  if(san.endsWith('#'))$('result').value=state.turn==='w'?'0-1':'1-0';
   if(frame){baseline=frame;baseTime=t;cursor=t;}
   pending=null;$('review').hidden=true;render();
 }
@@ -449,10 +450,36 @@ function review(frame,t,why,options=ranked(frame,true)){
   $('reason').textContent=why+' at '+t.toFixed(2)+' s. Suggestions include up to three moves and are ordered by visual match.';
   $('review').hidden=false;status('Scan paused for review.');
 }
+function analyzeFrame(frame,t,track){
+  if(history.at(-1)?.san.endsWith('#'))return null;
+  const motion=track.prev?Math.max(...distances(track.prev,frame)):Infinity;
+  if(motion>.045)track.stableSince=t;
+  const stable=t-track.stableSince>=.065;
+  const d=distances(baseline,frame), sorted=d.slice().sort((a,b)=>b-a);
+  track.prev=frame;
+  if(!stable||sorted[0]<=.075||sorted[1]<=.045)return null;
+  const opts=ranked(frame), best=opts[0], second=opts[1];
+  const evidence=best?assess(best,d,frame):null;
+  if(best&&best.score>.055&&(!second||best.score-second.score>.025)&&!best.seq[0].promo&&
+      evidence.minGain>.015&&!evidence.unexplained.length){
+    track.stableSince=t;return {seq:best.seq};
+  }
+  // Duolingo plays large overlays and piece animations during review. Keep
+  // the last accepted position while the image cannot support a legal move.
+  if((!best||best.score<=.055||evidence.minGain<=.015)&&t-track.stableSince<.8)return null;
+  if(t-track.stableSince<=.18)return null;
+  const candidates=ranked(frame,true), first=candidates[0], runner=candidates[1];
+  const deepEvidence=first?assess(first,d,frame):null;
+  if(first&&first.seq.length>1&&first.score>.10&&(!runner||first.score-runner.score>.035)&&
+      !first.seq.some(m=>m.promo)&&deepEvidence.minGain>.015&&!deepEvidence.unexplained.length){
+    track.stableSince=t;return {seq:first.seq};
+  }
+  return {candidates,evidence};
+}
 async function scan(){
   if(running||!loaded||!baseline||!templates){status('Set the initial position before scanning.');return;}
   running=true;stopRequested=false;video.pause();pending=null;$('review').hidden=true;render();
-  let prev=null, stableSince=cursor;
+  const track={prev:null,stableSince:cursor};
   try{
     frameTimes=await timingPromise;
     status(frameTimes?'Scanning MP4 frames.':'Scanning with 120 samples per second.');
@@ -464,30 +491,10 @@ async function scan(){
     for(const t of times(cursor)){
       if(stopRequested)break;
       await seek(t);const frame=features();
-      const motion=prev?Math.max(...distances(prev,frame)):Infinity;
-      if(motion>.045)stableSince=t;
-      const stable=t-stableSince>=.065;
-      const d=distances(baseline,frame), sorted=d.slice().sort((a,b)=>b-a);
       cursor=t;$('progress').value=t/video.duration;status('Scanning '+t.toFixed(2)+' / '+video.duration.toFixed(2)+' s');
-      if(stable&&sorted[0]>.075&&sorted[1]>.045){
-        const opts=ranked(frame), best=opts[0], second=opts[1];
-        const evidence=best?assess(best,d,frame):null;
-        if(best&&best.score>.055&&(!second||best.score-second.score>.025)&&!best.seq[0].promo&&
-            evidence.minGain>.015&&!evidence.unexplained.length){
-          record(best.seq[0],frame,t);
-          stableSince=t;
-        }else if(t-stableSince>.18){
-          const candidates=ranked(frame,true), first=candidates[0], runner=candidates[1];
-          const evidence=first?assess(first,d,frame):null;
-          if(first&&first.seq.length>1&&first.score>.10&&(!runner||first.score-runner.score>.035)&&
-              !first.seq.some(m=>m.promo)&&evidence.minGain>.015&&!evidence.unexplained.length){
-            recordSequence(first.seq,frame,t);stableSince=t;
-          }else{
-            review(frame,t,'The position needs verification',candidates);break;
-          }
-        }
-      }
-      prev=frame;
+      const decision=analyzeFrame(frame,t,track);
+      if(decision?.seq)recordSequence(decision.seq,frame,t);
+      else if(decision?.candidates){review(frame,t,'The position needs verification',decision.candidates);break;}
     }
     if(!pending){
       if(!stopRequested)cursor=end;
@@ -509,6 +516,7 @@ $('add').onclick=()=>{if(running||!baseline||!$('manual').value)return;record(JS
 $('sync').onclick=()=>{if(!loaded||!rect||!baseline||running)return;video.pause();baseline=features();baseTime=cursor=video.currentTime;pending=null;$('review').hidden=true;status('Reference frame updated to the current video position.');render();};
 $('undo').onclick=async()=>{
   if(running||!history.length)return;
+  if(history.at(-1)?.san.endsWith('#'))$('result').value='*';
   let h=history.pop();
   while(h.batch&&history.length&&history.at(-1).batch===h.batch)h=history.pop();
   state=h.state;baseline=h.baseline;baseTime=h.baseTime;cursor=h.cursor;pending=null;$('review').hidden=true;
