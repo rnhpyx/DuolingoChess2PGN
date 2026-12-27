@@ -45,4 +45,8 @@ const reply=C.legal(next).find(m=>C.san(next,m)==='e5');
 sandbox.finalFrame=image(C.apply(next,reply).b);
 const best=vm.runInContext("templates=Vision.train(initialFrame,state.b); ranked(finalFrame,true)[0].san",sandbox);
 assert.equal(best,'e4 e5');
+// Background-only changes must not force review when the piece placement agrees.
+const assessment=vm.runInContext("assess(ranked(finalFrame,true)[0],Array(64).fill(1),finalFrame)",sandbox);
+assert.ok(assessment.minGain>.015);
+assert.equal(assessment.unexplained.length,0);
 console.log('Vision tests passed.');

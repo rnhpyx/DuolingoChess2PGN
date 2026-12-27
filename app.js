@@ -101,9 +101,21 @@ function recordSequence(seq,frame,t){
   const batch=Symbol('sequence');
   seq.forEach((m,i)=>record(m,i===seq.length-1?frame:null,t,batch));
 }
-function explains(option,d){
-  // A move must account for the squares that changed since the last position.
-  return d.every((v,i)=>v<.075||option.next.b[i]!==state.b[i]);
+function assess(option,d,frame){
+  const cost=Vision.scorer(frame,templates), gains=[], unexplained=[];
+  const pieces=Object.keys(templates);
+  for(let i=0;i<64;i++){
+    const before=state.b[i], after=option.next.b[i];
+    if(before!==after){
+      gains.push(cost(i,before)-cost(i,after));
+    }else if(d[i]>=.075){
+      // Highlights can change a square's appearance while its piece stays put.
+      // Count a residual only when another piece fits the image substantially better.
+      const expected=cost(i,after);
+      if(expected>.12&&pieces.some(p=>p!==after&&cost(i,p)<expected-.055))unexplained.push(i);
+    }
+  }
+  return {minGain:gains.length?Math.min(...gains):0,unexplained};
 }
 function render(){
   const board=$('board');board.replaceChildren();
@@ -174,13 +186,16 @@ async function scan(){
       cursor=t;$('progress').value=t/video.duration;status('Scanning '+t.toFixed(2)+' / '+video.duration.toFixed(2)+' s');
       if(stable&&sorted[0]>.075&&sorted[1]>.045){
         const opts=ranked(frame), best=opts[0], second=opts[1];
-        if(best&&best.score>.055&&(!second||best.score-second.score>.025)&&!best.seq[0].promo&&explains(best,d)){
+        const evidence=best?assess(best,d,frame):null;
+        if(best&&best.score>.055&&(!second||best.score-second.score>.025)&&!best.seq[0].promo&&
+            evidence.minGain>.015&&!evidence.unexplained.length){
           record(best.seq[0],frame,t);
           stableSince=t;
         }else if(t-stableSince>.18){
           const candidates=ranked(frame,true), first=candidates[0], runner=candidates[1];
+          const evidence=first?assess(first,d,frame):null;
           if(first&&first.seq.length>1&&first.score>.10&&(!runner||first.score-runner.score>.035)&&
-              !first.seq.some(m=>m.promo)&&explains(first,d)){
+              !first.seq.some(m=>m.promo)&&evidence.minGain>.015&&!evidence.unexplained.length){
             recordSequence(first.seq,frame,t);stableSince=t;
           }else{
             review(frame,t,'The position needs verification',candidates);break;
