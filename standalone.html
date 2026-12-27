@@ -345,10 +345,9 @@ function features(){
 function distances(a,b){return a.map((v,i)=>Vision.distance(v,b[i]));}
 function ranked(frame,deep=false){
   const cost=Vision.scorer(frame,templates), original=state.b;
-  const originalCost=original.map((p,i)=>cost(i,p));
   function score(board){
     let gain=0;
-    for(let i=0;i<64;i++)if(board[i]!==original[i])gain+=originalCost[i]-cost(i,board[i]);
+    for(let i=0;i<64;i++)if(board[i]!==original[i])gain+=cost(i,original[i])-cost(i,board[i]);
     return gain;
   }
   const all=Chess.legal(state), single=all.map(m=>{
@@ -371,6 +370,7 @@ function ranked(frame,deep=false){
     }
     options=[...single,...pairs,...triples].sort((a,b)=>b.score-a.score);
   }
+  if(!deep)return options.slice(0,2);
   return options.slice(0,12).map(o=>{
     let s=state;const names=[];
     for(const m of o.seq){names.push(Chess.san(s,m));s=Chess.apply(s,m);}
@@ -464,27 +464,37 @@ function analyzeFrame(frame,t,track){
   if(history.at(-1)?.san.endsWith('#'))return null;
   const motion=track.prev?Math.max(...distances(track.prev,frame)):Infinity;
   if(motion>.045)track.stableSince=t;
-  const stable=t-track.stableSince>=.065;
   const d=distances(baseline,frame), sorted=d.slice().sort((a,b)=>b-a);
   track.prev=frame;
-  if(!stable||sorted[0]<=.075||sorted[1]<=.045)return null;
+  if(sorted[0]<=.075||sorted[1]<=.045){track.candidate=null;return null;}
   const opts=ranked(frame), best=opts[0], second=opts[1];
-  const evidence=best?assess(best,d,frame):null;
-  if(best&&best.score>.055&&(!second||best.score-second.score>.025)&&!best.seq[0].promo&&
-      evidence.minGain>.015&&!evidence.unexplained.length){
-    track.stableSince=t;return {seq:best.seq};
+  const key=best?JSON.stringify(best.seq[0]):'';
+  if(best&&best.score>.075&&(!second||best.score-second.score>.035)&&!best.seq[0].promo){
+    if(track.candidate?.key!==key)track.candidate={key,since:t};
+    // Confirm the same move across frames even when arrows or highlights change.
+    if(t-track.candidate.since>=.08){
+      const evidence=assess(best,d,frame);
+      // An arrow can cover the vacated square or one unrelated square.
+      const strong=best.score>.25&&(!second||best.score-second.score>.10)&&evidence.minGain>.08;
+      if((evidence.minGain>-.045&&evidence.unexplained.length<=1)||
+          (strong&&evidence.unexplained.length<=5)){
+        track.candidate=null;track.stableSince=t;return {seq:best.seq};
+      }
+    }
+  }else{
+    track.candidate=null;
   }
+  if(track.candidate&&t-track.candidate.since<.5){track.stableSince=t;return null;}
   // Duolingo plays large overlays and piece animations during review. Keep
   // the last accepted position while the image cannot support a legal move.
-  if((!best||best.score<=.055||evidence.minGain<=.015)&&t-track.stableSince<.8)return null;
-  if(t-track.stableSince<=.18)return null;
+  if(t-track.stableSince<.8)return null;
   const candidates=ranked(frame,true), first=candidates[0], runner=candidates[1];
   const deepEvidence=first?assess(first,d,frame):null;
   if(first&&first.seq.length>1&&first.score>.10&&(!runner||first.score-runner.score>.035)&&
       !first.seq.some(m=>m.promo)&&deepEvidence.minGain>.015&&!deepEvidence.unexplained.length){
     track.stableSince=t;return {seq:first.seq};
   }
-  return {candidates,evidence};
+  return {candidates,evidence:deepEvidence};
 }
 async function scan(){
   if(running||!loaded||!baseline||!templates){status('Set the initial position before scanning.');return;}

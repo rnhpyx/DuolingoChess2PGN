@@ -49,4 +49,19 @@ assert.equal(best,'e4 e5');
 const assessment=vm.runInContext("assess(ranked(finalFrame,true)[0],Array(64).fill(1),finalFrame)",sandbox);
 assert.ok(assessment.minGain>.015);
 assert.equal(assessment.unexplained.length,0);
+// Moving annotations elsewhere on the board must not reset move confirmation.
+const noisyA=after.map(a=>Float32Array.from(a)),noisyB=after.map(a=>Float32Array.from(a));
+noisyB[27]=Float32Array.from(noisyB[27],v=>v+.08);
+sandbox.noisyA=noisyA;sandbox.noisyB=noisyB;
+const detected=vm.runInContext(`
+  baseline=initialFrame;
+  const tracker={prev:null,stableSince:0};
+  let found=null;
+  for(let i=1;i<=8;i++){
+    const r=analyzeFrame(i%2?noisyA:noisyB,i*.02,tracker);
+    if(r?.seq){found=Chess.san(state,r.seq[0]);break;}
+  }
+  found
+`,sandbox);
+assert.equal(detected,'e4');
 console.log('Vision tests passed.');
