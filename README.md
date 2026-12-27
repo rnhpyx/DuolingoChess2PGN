@@ -6,17 +6,19 @@ Open [index.html](index.html) in a current Edge or Chrome browser. No installati
 
 1. Choose your MP4. Seek to a clear frame showing the standard starting position before the first move.
 2. Drag around the full chessboard in the preview. Include all 64 squares, excluding surrounding labels and borders. Select the side at the bottom.
-3. Click **Set initial position here**, then **Scan video**. Use 0.25 s sampling for faster games.
+3. Click **Set initial position here**, then **Scan video**. No changes to recording speed are needed.
 4. When scanning pauses for review, compare the frame with the reconstructed board. Select the actual legal move and click **Accept move**, or skip a frame that contains no move. Click **Scan video** to resume.
 5. If a move was missed, use **Undo move** to rewind or add a legal move manually. After manually entering moves, seek to the matching clear frame and click **Use current frame as reference** before resuming. Click a move in the list to seek to its preceding reference frame.
 6. Check the full move list, set the game result if known, and download or copy the PGN.
 
 ## Limitations
 
-The detector compares square images and ranks legal moves by the squares that changed. It assumes a fixed, rectangular, top-down board, a standard starting position and a recording that shows every move. It supports castling, en passant and promotion in the chess rules. Promotions require manual review.
+The scanner reads the MP4 sample timing tables and seeks to each video frame. For unsupported containers or fragmented MP4 files, it falls back to seeking at 120 samples per second. Scanning may take longer than the recording itself.
 
-Animated moves, board highlights, arrows, pop-ups, dropped frames, a changing board size or orientation, and rapid moves can cause incorrect or missed detections. Automatic matches are heuristic and may be wrong even when scanning does not pause. The app cannot reliably recover moves absent from the recording. Use the move list and video to verify the result. Codec support depends on the browser.
+It learns piece shapes from the starting board, normalizes each square against its background and scores legal continuations. It waits for a stable position and can infer sequences of up to three plies when intermediate positions pass quickly. Castling, en passant and promotion are supported by the chess rules. Promotions require review.
+
+The board must remain fixed and show the standard starting position. Arrows, pop-ups, board resizing, unusual piece themes, dropped frames or missing positions can still cause errors. Automatic matches are heuristic and may be wrong even when scanning does not pause. Moves absent from the recording cannot be reliably recovered. Verify the move list before export. Codec support depends on the browser.
 
 ## Tests
 
-With Node.js installed, run `node test-chess.js` from this directory to check legal move generation and special moves.
+With Node.js installed, run `node test-chess.js`, `node test-vision.js` and `node test-mp4.js` from this directory to check legal moves, synthetic piece recognition and MP4 timing.

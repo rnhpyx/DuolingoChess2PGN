@@ -21,7 +21,8 @@
 </section>
 <section class="panel">
 <h2>2. Extract and review</h2>
-<div class="controls"><label>Sample interval <select id="interval"><option value=".25">0.25 s</option><option value=".5" selected>0.5 s</option><option value="1">1 s</option></select></label><button class="primary" id="scan">Scan video</button><button id="stop">Stop</button></div>
+<div class="controls"><button class="primary" id="scan">Scan video</button><button id="stop">Stop</button></div>
+<p class="muted">The scanner reads MP4 frame timing automatically. Keep the original recording at normal speed. Scanning can take longer than playback.</p>
 <p id="status" role="status">Load a video to begin.</p>
 <progress id="progress" value="0" max="1"></progress>
 <div class="review" id="review" hidden>
@@ -41,5 +42,5 @@
 <p class="muted">Check the move list before exporting. Video transitions, overlays and missed frames can cause errors.</p>
 </section>
 </main>
-<script src="chess.js"></script><script src="app.js"></script>
+<script src="chess.js"></script><script src="vision.js"></script><script src="mp4.js"></script><script src="app.js"></script>
 </body></html>
