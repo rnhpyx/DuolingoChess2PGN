@@ -5,6 +5,8 @@ const O=require('./opening.js'),A=require('./analysis-core.js');
 const lookup=p=>O.lookup(A.parse(p).positions);
 assert.equal(lookup('1. e4 e5 2. Nf3 Nc6 3. Bb5').name,'Ruy Lopez');
 assert.equal(lookup('1. e4 e5 2. Nf3 Nc6 3. Nc3 Bc5').name,'Three Knights Opening');
+assert.equal(lookup('1. e4 e5 2. Nf3 Nc6').name,"King's Knight Opening: Normal Variation");
+assert.equal(lookup('1. e4 e5 2. Nf3 Nc6 3. Nc3').ply,5);
 assert.ok(O.idea('Three Knights Opening'));
 assert.equal(lookup('1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6').eco,'B90');
 const a=A.parse('1. d4 d5 2. Nf3'),b=A.parse('1. Nf3 d5 2. d4');

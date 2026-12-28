@@ -80,15 +80,19 @@
     bar.setAttribute('aria-valuetext',description);bar.title=description;
   }
   function updateOpening(){
-    let positions=game?game.positions.slice(0,41):[Chess.initial()];
-    let moves=game?game.moves.slice(0,40):[];
-    el('opening-context').textContent=variation?'VARIATION OPENING':'GAME OPENING';
+    const gameMatch=game?Opening.lookup(game.positions.slice(0,41)):null;
+    let positions=game?game.positions.slice(0,Math.min(selected,40)+1):[Chess.initial()];
+    let moves=game?game.moves.slice(0,Math.min(selected,40)):[];
+    el('opening-context').textContent=variation?'VARIATION POSITION':'POSITION OPENING';
     if(variation){
       positions=(game?game.positions.slice(0,variation.base+1):[Chess.initial()])
         .concat(variation.states.slice(1,variation.step+1));
       moves=(game?game.moves.slice(0,variation.base):[]).concat(variation.moves.slice(0,variation.step));
     }
     const match=Opening.lookup(positions),name=el('opening-name'),info=el('opening-info'),idea=el('opening-idea');
+    const gameLabel=el('game-opening');
+    gameLabel.hidden=!gameMatch||gameMatch.name===match?.name;
+    gameLabel.textContent=gameMatch?'Game opening: '+gameMatch.name+' (ECO '+gameMatch.eco+')':'';
     if(!match){
       name.textContent='No opening identified yet';info.textContent='Play or select moves to identify the opening.';
       idea.hidden=true;el('opening-line').hidden=true;return;

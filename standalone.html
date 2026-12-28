@@ -227,11 +227,12 @@ main{padding:16px 28px 28px}
 <p class="muted">The engine line starts before the selected game move.</p>
 </div>
 <div class="opening-card" aria-live="polite">
-<div class="eyebrow" id="opening-context">GAME OPENING</div>
+<div class="eyebrow" id="opening-context">POSITION OPENING</div>
 <h3 id="opening-name">No opening identified yet</h3>
 <p id="opening-info" class="muted">Play or select moves to identify the opening.</p>
 <p id="opening-idea" hidden></p>
 <details id="opening-line" hidden><summary>Opening moves</summary><p id="opening-moves"></p></details>
+<p id="game-opening" class="muted" hidden></p>
 </div>
 <div id="analysis-detail" class="analysis-detail" aria-live="polite">Select a move after analysis.</div>
 <h3>Evaluation</h3>
@@ -1130,15 +1131,19 @@ const LocalEngine=(()=>{
     bar.setAttribute('aria-valuetext',description);bar.title=description;
   }
   function updateOpening(){
-    let positions=game?game.positions.slice(0,41):[Chess.initial()];
-    let moves=game?game.moves.slice(0,40):[];
-    el('opening-context').textContent=variation?'VARIATION OPENING':'GAME OPENING';
+    const gameMatch=game?Opening.lookup(game.positions.slice(0,41)):null;
+    let positions=game?game.positions.slice(0,Math.min(selected,40)+1):[Chess.initial()];
+    let moves=game?game.moves.slice(0,Math.min(selected,40)):[];
+    el('opening-context').textContent=variation?'VARIATION POSITION':'POSITION OPENING';
     if(variation){
       positions=(game?game.positions.slice(0,variation.base+1):[Chess.initial()])
         .concat(variation.states.slice(1,variation.step+1));
       moves=(game?game.moves.slice(0,variation.base):[]).concat(variation.moves.slice(0,variation.step));
     }
     const match=Opening.lookup(positions),name=el('opening-name'),info=el('opening-info'),idea=el('opening-idea');
+    const gameLabel=el('game-opening');
+    gameLabel.hidden=!gameMatch||gameMatch.name===match?.name;
+    gameLabel.textContent=gameMatch?'Game opening: '+gameMatch.name+' (ECO '+gameMatch.eco+')':'';
     if(!match){
       name.textContent='No opening identified yet';info.textContent='Play or select moves to identify the opening.';
       idea.hidden=true;el('opening-line').hidden=true;return;
