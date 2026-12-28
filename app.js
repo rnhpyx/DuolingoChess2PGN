@@ -5,7 +5,6 @@ const sc=sample.getContext('2d',{willReadFrequently:true});
 let rect=null, drag=null, state=Chess.initial(), history=[], baseline=null, baseTime=0, cursor=0;
 let running=false, stopRequested=false, pending=null, loaded=false, url=null, bottom='w', templates=null;
 let timingPromise=Promise.resolve(null), frameTimes=null;
-const glyph={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 function status(s){$('status').textContent=s;}
 function draw(){
   if(loaded && video.readyState>=2) ctx.drawImage(video,0,0,canvas.width,canvas.height);
@@ -124,7 +123,7 @@ function render(){
   for(let j=0;j<64;j++){
     const i=bottom==='w'?j:63-j, el=document.createElement('div');
     el.className='cell '+((Math.floor(i/8)+i%8)%2?'dark':'light')+(last&&(i===last.from||i===last.to)?' last':'');
-    el.textContent=glyph[state.b[i]]||'';el.title=Chess.square(i);board.append(el);
+      ChessPieces.render(el,state.b[i]);el.title=Chess.square(i);board.append(el);
   }
   const legal=Chess.legal(state), select=$('manual');select.replaceChildren();
   legal.map(m=>({m,san:Chess.san(state,m,legal)})).sort((a,b)=>a.san.localeCompare(b.san)).forEach(({m,san})=>{

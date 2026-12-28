@@ -1,6 +1,5 @@
 (()=>{
   const el=id=>document.getElementById(id), ns='http://www.w3.org/2000/svg';
-  const pieces={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
   const labels=['Brilliant','Great','Best','Good','Inaccuracy','Mistake','Blunder'];
   let game=null,results=[],selected=0,engine=null,busy=false,runId=0;
   function message(s){el('analysis-status').textContent=s;}
@@ -16,14 +15,23 @@
   }
   function renderPosition(){
     const board=el('analysis-board');board.replaceChildren();
-    if(!game){el('analysis-index').textContent='';return;}
-    const s=game.positions[selected],last=selected?game.moves[selected-1].m:null;
+    const s=game?game.positions[selected]:Chess.initial(),last=game&&selected?game.moves[selected-1].m:null;
     for(let i=0;i<64;i++){
       const cell=document.createElement('div');
       cell.className='cell '+((Math.floor(i/8)+i%8)%2?'dark':'light')+(last&&(i===last.from||i===last.to)?' last':'');
-      cell.textContent=pieces[s.b[i]]||'';cell.title=Chess.square(i);board.append(cell);
+      ChessPieces.render(cell,s.b[i]);cell.title=Chess.square(i);
+      if(i%8===0){
+        const rank=document.createElement('span');rank.className='square-coordinate rank';
+        rank.textContent=String(8-Math.floor(i/8));cell.append(rank);
+      }
+      if(i>=56){
+        const file=document.createElement('span');file.className='square-coordinate file';
+        file.textContent='abcdefgh'[i%8];cell.append(file);
+      }
+      board.append(cell);
     }
     el('analysis-index').textContent=selected===0?'Starting position':'After '+moveName(selected-1);
+    if(!game)return;
     const detail=el('analysis-detail');detail.replaceChildren();
     const heading=document.createElement('h3');
     if(!selected){heading.textContent='Starting position';detail.append(heading);return;}
@@ -135,5 +143,5 @@
     const r=e.currentTarget.getBoundingClientRect();
     select(Math.round(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*game.moves.length));
   };
-  controls();drawGraph();
+  controls();renderPosition();drawGraph();
 })();

@@ -19,7 +19,17 @@ for(const [loss,label] of [[20,'Good'],[50,'Inaccuracy'],[100,'Mistake'],[200,'B
   assert.equal(classify(loss,0,0,'d2d4').label,label);
 const sac=A.parse('1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Nxd5 6. Nxf7 Kxf7');
 const i=10,analyses=[];
-analyses[i]={lines:[{score:{cp:50},pv:[sac.moves[i].uci]}]};
+analyses[i]={lines:[{score:{cp:50},pv:[sac.moves[i].uci]},{score:{cp:0},pv:['alternative']}]};
 analyses[i+1]={lines:[{score:{cp:45},pv:[sac.moves[i+1].uci]}]};
 assert.equal(A.classify(sac,i,analyses).label,'Brilliant');
+analyses[i].lines[1].score.cp=350;
+assert.notEqual(A.classify(sac,i,analyses).label,'Brilliant');
+assert.notEqual(classify(700,600,700).label,'Great');
+const black=A.parse('1. e4 e5');
+const blackAnalysis=[
+  null,
+  {lines:[{score:{cp:-100},pv:['e7e5']},{score:{cp:0},pv:['c7c5']}]},
+  {lines:[{score:{cp:-90},pv:['g1f3']}]}
+];
+assert.equal(A.classify(black,1,blackAnalysis).label,'Great');
 console.log('Analysis tests passed.');

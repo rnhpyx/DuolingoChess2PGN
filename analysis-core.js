@@ -73,11 +73,23 @@ const AnalysisCore=(()=>{
     const initial=material(game.positions[i],move.side);
     if(replyMove)afterReply=Chess.apply(afterReply,replyMove);
     const sacrifice=replyMove?initial-material(afterReply,move.side):0;
-    const sound=sacrifice>=2&&loss<=30&&a>=-100&&Chess.legal(game.positions[i]).length>1;
+    const alternatives=before.lines.filter(l=>l.pv[0]!==move.uci);
+    const alternative=alternatives.length?Math.max(...alternatives.map(l=>numeric(l.score)*sign)):null;
+    const choices=Chess.legal(game.positions[i]).length;
+    const movedPiece=game.positions[i].b[move.m.from]?.toLowerCase();
+    const sound=replyMove&&replyMove.to===move.m.to&&['n','b','r','q'].includes(movedPiece)
+      &&sacrifice>=2&&loss<=30&&a>=-100&&choices>1&&alternative!==null&&alternative<300;
+    const gap=alternative===null?0:b-alternative;
+    const critical=isBest&&choices>1&&alternative!==null&&(
+      (gap>=80&&alternative<100)||
+      (gap>=40&&((b>=50&&alternative<=10)||(b>=-10&&alternative<=-50)))
+    );
     let label,reason;
-    if(sound){label='Brilliant';reason='Offers at least '+sacrifice+' points of material after the engine’s reply, while keeping a sound evaluation.';}
-    else if(isBest&&before.lines[1]&&b-numeric(before.lines[1].score)*sign>=80){
-      label='Great';reason='The engine prefers this move by at least 0.80 over its second choice.';
+    if(sound){label='Brilliant';reason='A sound piece sacrifice. The engine’s reply takes the offered piece, leaving a net material investment of '+sacrifice+' points.';}
+    else if(critical){
+      label='Great';reason=best.score.mate!==undefined||before.lines[1]?.score.mate!==undefined
+        ?'A critical best move with a substantially better mating assessment than the next alternative.'
+        :'A critical best move. The engine rates the next alternative '+(gap/100).toFixed(2)+' lower for the player.';
     }else if(isBest){label='Best';reason='The engine’s first choice at the selected analysis budget.';}
     else if(loss<=25){label='Good';reason='Keeps the evaluation close to the engine’s best choice.';}
     else if(loss<=70){label='Inaccuracy';reason='Gives up a small amount of the engine’s estimated advantage.';}

@@ -30,16 +30,17 @@ assert.ok(brightCost(e4.to,'P')<brightCost(e4.to,''));
 const fs=require('node:fs'),vm=require('node:vm');
 class Element{
   constructor(){this.children=[];this.value='';this.width=800;this.height=450;}
+    setAttribute(){}
   replaceChildren(...c){this.children=c;}
   append(...c){this.children.push(...c);}
   add(c){this.children.push(c);if(this.children.length===1)this.value=c.value;}
   getContext(){return {fillRect(){},drawImage(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}};}
 }
 const elements={},document={getElementById:id=>elements[id]??=new Element(),
-  createElement:()=>new Element(),createTextNode:s=>s};
+    createElement:()=>new Element(),createElementNS:()=>new Element(),createTextNode:s=>s};
 const sandbox=vm.createContext({document,requestAnimationFrame(){},Option:function(t,v){this.text=t;this.value=v;},
   initialFrame:frame,finalFrame:null,console});
-const source=['chess.js','vision.js','mp4.js','app.js'].map(p=>fs.readFileSync(require('node:path').join(__dirname,p),'utf8')).join('\n');
+  const source=['chess.js','pieces.js','vision.js','mp4.js','app.js'].map(p=>fs.readFileSync(require('node:path').join(__dirname,p),'utf8')).join('\n');
 vm.runInContext(source,sandbox);
 const reply=C.legal(next).find(m=>C.san(next,m)==='e5');
 sandbox.finalFrame=image(C.apply(next,reply).b);

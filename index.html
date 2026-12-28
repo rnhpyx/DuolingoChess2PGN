@@ -6,9 +6,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div class="eyebrow">LOCAL CHESS TOOLS</div><h1>Chess Video to PGN</h1><p>Convert a Duolingo chess recording into a reviewable game score.</p></header>
+<header><div><div class="eyebrow">LOCAL CHESS TOOLS</div><h1>Chess Video to PGN</h1><p>Convert recordings and review games with Stockfish.</p></div>
+<nav aria-label="Page sections"><a href="#analysis">Game analysis</a><a href="#converter">Video converter</a></nav></header>
 <main>
-<section class="panel">
+<section class="panel" id="converter">
 <h2>1. Load and calibrate</h2>
 <label class="upload">Choose MP4 or other video <input id="file" type="file" accept="video/*"></label>
 <p id="filename" class="muted">Your video stays in this browser.</p>
@@ -45,9 +46,14 @@
 <p class="muted">Check the move list before exporting. Video transitions, overlays and missed frames can cause errors.</p>
 </section>
 <section class="panel analysis-panel" id="analysis">
-<div class="eyebrow">LOCAL GAME REVIEW</div>
+<div class="eyebrow">STOCKFISH 17.1 · LOCAL GAME REVIEW</div>
 <h2>Move analysis</h2>
-<p>Review evaluations and see why each move received its label.</p>
+<div class="analysis-layout">
+<div class="analysis-board-area">
+<div id="analysis-board" class="board"></div>
+</div>
+<div class="analysis-sidebar">
+<div class="analysis-settings">
 <details><summary>Analyze a different PGN</summary>
 <label for="analysis-pgn">Paste PGN</label>
 <textarea id="analysis-pgn" rows="5" placeholder="1. e4 e5 2. Nf3 Nc6 ..."></textarea>
@@ -62,15 +68,12 @@
 <p id="analysis-status" role="status">Load a PGN or analyze the extracted game.</p>
 <progress id="analysis-progress" value="0" max="1"></progress>
 <div id="analysis-summary" class="analysis-summary"></div>
-<div class="graph-wrap"><svg id="eval-graph" viewBox="0 0 600 150" role="img" aria-label="Position evaluation graph, white advantage above the center line"></svg></div>
-<p class="muted">Evaluation from White’s perspective. Click the graph or a move to inspect it.</p>
-<div class="analysis-layout">
-<div>
-<div id="analysis-board" class="board"></div>
-<div class="controls review-nav"><button id="analysis-first" aria-label="First position">|‹</button><button id="analysis-prev" aria-label="Previous move">‹</button><button id="analysis-next" aria-label="Next move">›</button><button id="analysis-last" aria-label="Last position">›|</button><span id="analysis-index"></span></div>
 </div>
-<div>
+<div class="controls review-nav"><button id="analysis-first" aria-label="First position">|‹</button><button id="analysis-prev" aria-label="Previous move">‹</button><button id="analysis-next" aria-label="Next move">›</button><button id="analysis-last" aria-label="Last position">›|</button><span id="analysis-index"></span></div>
 <div id="analysis-detail" class="analysis-detail" aria-live="polite">Select a move after analysis.</div>
+<h3>Evaluation</h3>
+<div class="graph-wrap"><svg id="eval-graph" viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Position evaluation graph, white advantage above the center line"></svg></div>
+<p class="muted">White’s perspective. Click the graph to jump to a position.</p>
 <h3>Move list</h3><div id="analysis-moves" class="analysis-moves"></div>
 </div>
 </div>
@@ -78,6 +81,6 @@
 <p class="muted">Engine by <a href="https://github.com/nmrugg/stockfish.js/tree/602fd7e1a571a2be71f242942db90483731f2a1f">Stockfish.js</a> · <a id="engine-license" href="engine/Copying.txt">GPLv3 license</a></p>
 </section>
 </main>
-<script src="chess.js"></script><script src="vision.js"></script><script src="mp4.js"></script><script src="app.js"></script>
+<script src="chess.js"></script><script src="pieces.js"></script><script src="vision.js"></script><script src="mp4.js"></script><script src="app.js"></script>
 <script src="analysis-core.js"></script><script src="engine-loader.js"></script><script src="analysis-ui.js"></script>
 </body></html>
