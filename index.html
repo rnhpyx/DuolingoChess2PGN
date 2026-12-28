@@ -50,10 +50,18 @@
 <h2>Move analysis</h2>
 <div class="analysis-layout">
 <div class="analysis-board-area">
+<div class="player-strip black-player" id="black-player">
+<div class="player-identity"><span class="side-badge black-badge" aria-label="Black"></span><strong class="player-name">Black</strong><span class="player-rating"></span></div>
+<div class="player-captures" aria-label="Pieces captured by Black"></div><span class="material-lead" hidden></span>
+</div>
 <div id="advantage-bar" class="advantage-bar" role="meter" aria-label="White's advantage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="Not evaluated">
 <div id="advantage-white" class="advantage-white"></div><span id="advantage-value">—</span>
 </div>
 <div id="analysis-board" class="board"></div>
+<div class="player-strip white-player" id="white-player">
+<div class="player-identity"><span class="side-badge white-badge" aria-label="White"></span><strong class="player-name">White</strong><span class="player-rating"></span></div>
+<div class="player-captures" aria-label="Pieces captured by White"></div><span class="material-lead" hidden></span>
+</div>
 </div>
 <div class="analysis-sidebar">
 <div class="analysis-settings">
@@ -96,7 +104,7 @@
 <div id="analysis-detail" class="analysis-detail" aria-live="polite">Select a move after analysis.</div>
 <h3>Evaluation</h3>
 <div class="graph-wrap"><svg id="eval-graph" viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Position evaluation graph, white advantage above the center line"></svg></div>
-<p class="muted">White’s perspective. Click the graph to jump to a position.</p>
+<p class="muted">White’s perspective. Click the graph to jump to a position. Player scores show material only, with pawns worth 1, knights and bishops 3, rooks 5 and queens 9.</p>
 <h3>Move list</h3><div id="analysis-moves" class="analysis-moves"></div>
 </div>
 </div>

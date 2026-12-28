@@ -19,6 +19,10 @@ const AnalysisCore=(()=>{
   }
   function parse(text){
     if(/\[FEN\s+"/i.test(text))throw Error('Only games from the standard starting position are supported.');
+    const headers={};
+    for(const m of text.matchAll(/^\s*\[(\w+)\s+"((?:\\.|[^"\\])*)"\]\s*$/gm)){
+      headers[m[1]]=m[2].replace(/\\(["\\])/g,'$1');
+    }
     text=text.replace(/^\s*\[[^\n\r]*\]\s*$/gm,'').replace(/;[^\n\r]*/g,'');
     let clean='',braces=0,variation=0;
     for(const c of text){
@@ -40,7 +44,7 @@ const AnalysisCore=(()=>{
       moves.push({san:Chess.san(s,m,all),uci:uci(m),side:s.turn,m});
       positions.push(Chess.apply(s,m));
     }
-    return {positions,moves};
+    return {positions,moves,headers};
   }
   function lineSan(s,pv,max=8){
     const out=[];
@@ -52,6 +56,15 @@ const AnalysisCore=(()=>{
   }
   function material(s,side){
     return s.b.reduce((n,p)=>n+(p?(Chess.color(p)===side?1:-1)*value[p.toLowerCase()]:0),0);
+  }
+  function captured(positions,moves){
+    const taken={w:[],b:[]};
+    for(let i=0;i<moves.length;i++){
+      const s=positions[i],m=moves[i].m;
+      const victim=m.ep?(s.turn==='w'?'p':'P'):s.b[m.to];
+      if(victim)taken[s.turn].push(victim.toLowerCase());
+    }
+    return taken;
   }
   function numeric(score){
     if(!score)return 0;
@@ -102,6 +115,6 @@ const AnalysisCore=(()=>{
     else {label='Blunder';reason='The engine sees a large loss of advantage after this move.';}
     return {label,reason,loss,isBest,sacrifice,best:best.pv[0],before:best.score,after:reply.score};
   }
-  return {fen,uci,fromUci,parse,lineSan,material,numeric,display,whitePercent,classify};
+  return {fen,uci,fromUci,parse,lineSan,material,captured,numeric,display,whitePercent,classify};
 })();
 if(typeof module!=='undefined')module.exports=AnalysisCore;

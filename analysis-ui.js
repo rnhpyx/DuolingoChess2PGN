@@ -101,11 +101,44 @@
     const explanation=Opening.idea(match.name);
     idea.textContent=explanation;idea.hidden=!explanation;
   }
+  function updatePlayers(){
+    let positions=game?game.positions.slice(0,selected+1):[Chess.initial()];
+    let moves=game?game.moves.slice(0,selected):[];
+    if(variation){
+      positions=(game?game.positions.slice(0,variation.base+1):[Chess.initial()])
+        .concat(variation.states.slice(1,variation.step+1));
+      moves=(game?game.moves.slice(0,variation.base):[]).concat(variation.moves.slice(0,variation.step));
+    }
+    const taken=AnalysisCore.captured(positions,moves),balance=AnalysisCore.material(position(),'w');
+    for(const side of ['w','b']){
+      const white=side==='w',label=white?'White':'Black',strip=el(white?'white-player':'black-player');
+      const headers=game?.headers||{},name=headers[label],elo=headers[label+'Elo'];
+      const nameEl=strip.querySelector('.player-name'),rating=strip.querySelector('.player-rating');
+      nameEl.textContent=name&&name!=='?'?name:label;nameEl.title=nameEl.textContent;
+      rating.textContent=elo&&/^\d+$/.test(elo)?'('+elo+')':'';
+      const captures=strip.querySelector('.player-captures');captures.replaceChildren();
+      const descriptions=[];
+      for(const type of ['q','r','b','n','p']){
+        const count=taken[side].filter(p=>p===type).length;if(!count)continue;
+        const victim=white?type:type.toUpperCase();
+        const icon=document.createElement('span');icon.className='captured-piece';
+        ChessPieces.render(icon,victim);
+        if(count>1){const n=document.createElement('small');n.textContent='×'+count;icon.append(n);}
+        captures.append(icon);descriptions.push(count+' '+(white?'black ':'white ')+pieceNames[type]+(count>1?'s':''));
+      }
+      if(!descriptions.length){const none=document.createElement('span');none.className='no-captures';none.textContent='No captures';captures.append(none);}
+      captures.setAttribute('aria-label',label+' captured '+(descriptions.join(', ')||'no pieces'));
+      captures.title=captures.getAttribute('aria-label');
+      const lead=strip.querySelector('.material-lead'),adv=white?balance:-balance;
+      lead.hidden=adv<=0;lead.textContent=adv>0?'+'+adv+' material':'';
+      lead.title='Material advantage in pawn units';
+    }
+  }
   function engineOptions(){
     el('full-engine-file').hidden=!(el('analysis-mode').value==='full'&&location.protocol==='file:');
   }
   function renderPosition(){
-    updateAdvantage();updateOpening();
+    updateAdvantage();updateOpening();updatePlayers();
     const board=el('analysis-board');board.replaceChildren();
     const s=position(),last=variation?(variation.moves[variation.step-1]?.m||null):(game&&selected?game.moves[selected-1].m:null);
     for(let i=0;i<64;i++){

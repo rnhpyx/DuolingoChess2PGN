@@ -10,6 +10,8 @@ After conversion, click **Analyze this PGN**. You can also expand **Analyze a di
 
 Select a move or click the evaluation graph to inspect the position, evaluation and suggested engine line. The vertical advantage bar shows White's evaluation at the selected position. Positive evaluations favor White. Choose a longer time per position for a deeper search. Analysis takes roughly that time multiplied by the number of positions, plus startup and processing time. You can stop it at any point.
 
+Player strips use the PGN's White, Black, WhiteElo and BlackElo tags when present. They show pieces captured by each player and the current material lead in pawn units. Pawns count 1, knights and bishops 3, rooks 5 and queens 9. Material is separate from Stockfish's positional evaluation. Captures and material update while navigating or exploring a variation.
+
 The opening card identifies the most recent catalogued position in the first 20 moves of the game, including transpositions. It shows the ECO code, the matching moves and study notes for common opening families. Opening names come from the [Lichess chess-openings dataset](https://github.com/lichess-org/chess-openings), distributed under CC0. The source TSV files and license are in `openings/`. Run `node build-openings.js` to regenerate the index.
 
 **Explore engine line** starts before the selected game move and shows the engine's recommended alternative for that turn. The variation controls let you step back to the decision point or forward through the continuation.

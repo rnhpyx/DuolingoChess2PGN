@@ -41,9 +41,28 @@ main{padding:16px 28px 28px}
 .analysis-layout{grid-template-columns:minmax(0,1.85fr) minmax(290px,.85fr);gap:clamp(18px,2.5vw,36px);margin-top:18px}
 .analysis-board-area,.analysis-sidebar{min-width:0}
 .board{border:0;border-radius:4px;background:#996343;box-shadow:0 0 0 1px #65513f,0 8px 24px #0003;overflow:hidden}
-.analysis-board-area{display:flex;align-items:stretch;gap:8px;width:min(100%,904px,calc(100dvh - 201px));margin:0 auto}
-.analysis-board-area .board{width:calc(100% - 48px);flex:0 0 calc(100% - 48px);min-width:0;max-width:none;margin:0}
-.advantage-bar{position:relative;flex:0 0 40px;overflow:hidden;border:1px solid #59616a;border-radius:5px;background:#24272b}
+.analysis-board-area{display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:auto auto auto;align-items:stretch;gap:8px;width:min(100%,904px,calc(100dvh - 340px));margin:0 auto}
+.analysis-board-area .board{grid-column:2;grid-row:2;width:100%;min-width:0;max-width:none;margin:0}
+.advantage-bar{grid-column:1;grid-row:2;position:relative;overflow:hidden;border:1px solid #59616a;border-radius:5px;background:#24272b}
+.player-strip{grid-column:2;display:flex;align-items:center;gap:10px;min-width:0;min-height:34px;color:#e9e5dd}
+.black-player{grid-row:1}
+.white-player{grid-row:3}
+.player-identity{display:flex;align-items:center;gap:6px;min-width:0}
+.side-badge{width:14px;height:14px;flex:0 0 14px;border-radius:3px;border:1px solid #82909a}
+.black-badge{background:#24272b}
+.white-badge{background:#f3f0e9}
+.player-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.player-rating,.no-captures{font-size:12px;color:#a9b7bf;white-space:nowrap}
+.player-captures{display:flex;align-items:center;gap:2px;flex-wrap:wrap;min-width:0}
+.captured-piece{display:inline-flex;align-items:center;position:relative;width:24px;height:24px}
+.captured-piece .chess-piece{width:100%;height:100%;filter:drop-shadow(0 1px 1px #0008)}
+.captured-piece small{position:absolute;right:-3px;bottom:0;font:700 9px/1 system-ui;color:#fff;background:#39434c;border-radius:3px}
+.material-lead{margin-left:auto;white-space:nowrap;color:#a6e4bf;font-size:13px;font-weight:700}
+@media(max-width:480px){
+  .player-strip{gap:5px;flex-wrap:wrap}
+  .player-name{font-size:14px}
+  .captured-piece{width:19px;height:19px}
+}
 .advantage-white{position:absolute;bottom:0;left:0;width:100%;height:50%;background:#f3f0e9;transition:height .2s ease}
 #advantage-value{position:absolute;bottom:6px;left:0;width:100%;text-align:center;color:#22262b;font:700 10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .advantage-bar.black-ahead #advantage-value{top:6px;bottom:auto;color:#f3f0e9}
@@ -163,10 +182,18 @@ main{padding:16px 28px 28px}
 <h2>Move analysis</h2>
 <div class="analysis-layout">
 <div class="analysis-board-area">
+<div class="player-strip black-player" id="black-player">
+<div class="player-identity"><span class="side-badge black-badge" aria-label="Black"></span><strong class="player-name">Black</strong><span class="player-rating"></span></div>
+<div class="player-captures" aria-label="Pieces captured by Black"></div><span class="material-lead" hidden></span>
+</div>
 <div id="advantage-bar" class="advantage-bar" role="meter" aria-label="White's advantage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="Not evaluated">
 <div id="advantage-white" class="advantage-white"></div><span id="advantage-value">—</span>
 </div>
 <div id="analysis-board" class="board"></div>
+<div class="player-strip white-player" id="white-player">
+<div class="player-identity"><span class="side-badge white-badge" aria-label="White"></span><strong class="player-name">White</strong><span class="player-rating"></span></div>
+<div class="player-captures" aria-label="Pieces captured by White"></div><span class="material-lead" hidden></span>
+</div>
 </div>
 <div class="analysis-sidebar">
 <div class="analysis-settings">
@@ -209,7 +236,7 @@ main{padding:16px 28px 28px}
 <div id="analysis-detail" class="analysis-detail" aria-live="polite">Select a move after analysis.</div>
 <h3>Evaluation</h3>
 <div class="graph-wrap"><svg id="eval-graph" viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Position evaluation graph, white advantage above the center line"></svg></div>
-<p class="muted">White’s perspective. Click the graph to jump to a position.</p>
+<p class="muted">White’s perspective. Click the graph to jump to a position. Player scores show material only, with pawns worth 1, knights and bishops 3, rooks 5 and queens 9.</p>
 <h3>Move list</h3><div id="analysis-moves" class="analysis-moves"></div>
 </div>
 </div>
@@ -774,6 +801,10 @@ const AnalysisCore=(()=>{
   }
   function parse(text){
     if(/\[FEN\s+"/i.test(text))throw Error('Only games from the standard starting position are supported.');
+    const headers={};
+    for(const m of text.matchAll(/^\s*\[(\w+)\s+"((?:\\.|[^"\\])*)"\]\s*$/gm)){
+      headers[m[1]]=m[2].replace(/\\(["\\])/g,'$1');
+    }
     text=text.replace(/^\s*\[[^\n\r]*\]\s*$/gm,'').replace(/;[^\n\r]*/g,'');
     let clean='',braces=0,variation=0;
     for(const c of text){
@@ -795,7 +826,7 @@ const AnalysisCore=(()=>{
       moves.push({san:Chess.san(s,m,all),uci:uci(m),side:s.turn,m});
       positions.push(Chess.apply(s,m));
     }
-    return {positions,moves};
+    return {positions,moves,headers};
   }
   function lineSan(s,pv,max=8){
     const out=[];
@@ -807,6 +838,15 @@ const AnalysisCore=(()=>{
   }
   function material(s,side){
     return s.b.reduce((n,p)=>n+(p?(Chess.color(p)===side?1:-1)*value[p.toLowerCase()]:0),0);
+  }
+  function captured(positions,moves){
+    const taken={w:[],b:[]};
+    for(let i=0;i<moves.length;i++){
+      const s=positions[i],m=moves[i].m;
+      const victim=m.ep?(s.turn==='w'?'p':'P'):s.b[m.to];
+      if(victim)taken[s.turn].push(victim.toLowerCase());
+    }
+    return taken;
   }
   function numeric(score){
     if(!score)return 0;
@@ -857,7 +897,7 @@ const AnalysisCore=(()=>{
     else {label='Blunder';reason='The engine sees a large loss of advantage after this move.';}
     return {label,reason,loss,isBest,sacrifice,best:best.pv[0],before:best.score,after:reply.score};
   }
-  return {fen,uci,fromUci,parse,lineSan,material,numeric,display,whitePercent,classify};
+  return {fen,uci,fromUci,parse,lineSan,material,captured,numeric,display,whitePercent,classify};
 })();
 if(typeof module!=='undefined')module.exports=AnalysisCore;
 
@@ -1111,11 +1151,44 @@ const LocalEngine=(()=>{
     const explanation=Opening.idea(match.name);
     idea.textContent=explanation;idea.hidden=!explanation;
   }
+  function updatePlayers(){
+    let positions=game?game.positions.slice(0,selected+1):[Chess.initial()];
+    let moves=game?game.moves.slice(0,selected):[];
+    if(variation){
+      positions=(game?game.positions.slice(0,variation.base+1):[Chess.initial()])
+        .concat(variation.states.slice(1,variation.step+1));
+      moves=(game?game.moves.slice(0,variation.base):[]).concat(variation.moves.slice(0,variation.step));
+    }
+    const taken=AnalysisCore.captured(positions,moves),balance=AnalysisCore.material(position(),'w');
+    for(const side of ['w','b']){
+      const white=side==='w',label=white?'White':'Black',strip=el(white?'white-player':'black-player');
+      const headers=game?.headers||{},name=headers[label],elo=headers[label+'Elo'];
+      const nameEl=strip.querySelector('.player-name'),rating=strip.querySelector('.player-rating');
+      nameEl.textContent=name&&name!=='?'?name:label;nameEl.title=nameEl.textContent;
+      rating.textContent=elo&&/^\d+$/.test(elo)?'('+elo+')':'';
+      const captures=strip.querySelector('.player-captures');captures.replaceChildren();
+      const descriptions=[];
+      for(const type of ['q','r','b','n','p']){
+        const count=taken[side].filter(p=>p===type).length;if(!count)continue;
+        const victim=white?type:type.toUpperCase();
+        const icon=document.createElement('span');icon.className='captured-piece';
+        ChessPieces.render(icon,victim);
+        if(count>1){const n=document.createElement('small');n.textContent='×'+count;icon.append(n);}
+        captures.append(icon);descriptions.push(count+' '+(white?'black ':'white ')+pieceNames[type]+(count>1?'s':''));
+      }
+      if(!descriptions.length){const none=document.createElement('span');none.className='no-captures';none.textContent='No captures';captures.append(none);}
+      captures.setAttribute('aria-label',label+' captured '+(descriptions.join(', ')||'no pieces'));
+      captures.title=captures.getAttribute('aria-label');
+      const lead=strip.querySelector('.material-lead'),adv=white?balance:-balance;
+      lead.hidden=adv<=0;lead.textContent=adv>0?'+'+adv+' material':'';
+      lead.title='Material advantage in pawn units';
+    }
+  }
   function engineOptions(){
     el('full-engine-file').hidden=!(el('analysis-mode').value==='full'&&location.protocol==='file:');
   }
   function renderPosition(){
-    updateAdvantage();updateOpening();
+    updateAdvantage();updateOpening();updatePlayers();
     const board=el('analysis-board');board.replaceChildren();
     const s=position(),last=variation?(variation.moves[variation.step-1]?.m||null):(game&&selected?game.moves[selected-1].m:null);
     for(let i=0;i<64;i++){
