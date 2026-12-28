@@ -63,6 +63,11 @@ const AnalysisCore=(()=>{
     if(score.mate!==undefined)return (score.mate<0?'−':'')+'M'+Math.abs(score.mate);
     const v=(score.cp||0)/100;return (v>0?'+':'')+v.toFixed(2);
   }
+  function whitePercent(score){
+    if(!score)return 50;
+    if(score.mate!==undefined)return score.mate>0?98:2;
+    return Math.max(2,Math.min(98,100/(1+Math.exp(-(score.cp||0)/120))));
+  }
   function classify(game,i,analyses){
     const move=game.moves[i],before=analyses[i],after=analyses[i+1];
     if(!before?.lines?.length||!after?.lines?.length)return null;
@@ -97,6 +102,6 @@ const AnalysisCore=(()=>{
     else {label='Blunder';reason='The engine sees a large loss of advantage after this move.';}
     return {label,reason,loss,isBest,sacrifice,best:best.pv[0],before:best.score,after:reply.score};
   }
-  return {fen,uci,fromUci,parse,lineSan,material,numeric,display,classify};
+  return {fen,uci,fromUci,parse,lineSan,material,numeric,display,whitePercent,classify};
 })();
 if(typeof module!=='undefined')module.exports=AnalysisCore;

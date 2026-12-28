@@ -8,7 +8,11 @@ For development, open [index.html](index.html) or run `node build-standalone.js`
 
 After conversion, click **Analyze this PGN**. You can also expand **Analyze a different PGN**, paste a game and click **Load and analyze PGN**. The analysis runs locally with Stockfish. No account or upload is required.
 
-Select a move or click the evaluation graph to inspect the position, evaluation and suggested engine line. Positive evaluations favor White. Choose a longer time per position for a deeper search. Analysis takes roughly that time multiplied by the number of positions, plus startup and processing time. You can stop it at any point.
+Select a move or click the evaluation graph to inspect the position, evaluation and suggested engine line. The vertical advantage bar shows White's evaluation at the selected position. Positive evaluations favor White. Choose a longer time per position for a deeper search. Analysis takes roughly that time multiplied by the number of positions, plus startup and processing time. You can stop it at any point.
+
+Click or drag pieces on the analysis board to explore legal moves. Highlighted squares show legal destinations. Use **Explore this suggested line** to start from the position before a selected move, or **Explore engine line** for the current position. Step through the variation and click **Return to game** to restore the PGN. Exploratory positions are not evaluated or saved to the PGN.
+
+Stockfish 19 Full and Lite run locally in a browser worker. Full uses the larger network and is the default. When opening standalone.html directly from disk, select `engine/stockfish-19-single.wasm` in the Full engine file picker once per page load. Lite is embedded in standalone.html and needs no additional file. When served over HTTP, both files load automatically. Full is a single-threaded browser build and can be slower than native Stockfish.
 
 The labels are app heuristics, independent of Chess.com. **Brilliant** requires a near-best move that offers a knight, bishop, rook or queen, an engine reply that takes it, a net material investment of at least two points and a sound evaluation. It excludes positions where the best alternative is already evaluated at +3.00 or better for the mover. **Great** marks a best move that is substantially better than the next alternative or crosses an evaluation threshold. Other labels use the engine's preferred move and estimated evaluation loss.
 

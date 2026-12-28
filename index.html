@@ -46,10 +46,13 @@
 <p class="muted">Check the move list before exporting. Video transitions, overlays and missed frames can cause errors.</p>
 </section>
 <section class="panel analysis-panel" id="analysis">
-<div class="eyebrow">STOCKFISH 17.1 · LOCAL GAME REVIEW</div>
+<div class="eyebrow">STOCKFISH 19 · LOCAL GAME REVIEW</div>
 <h2>Move analysis</h2>
 <div class="analysis-layout">
 <div class="analysis-board-area">
+<div id="advantage-bar" class="advantage-bar" role="meter" aria-label="White's advantage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="Not evaluated">
+<div id="advantage-white" class="advantage-white"></div><span id="advantage-value">—</span>
+</div>
 <div id="analysis-board" class="board"></div>
 </div>
 <div class="analysis-sidebar">
@@ -60,16 +63,28 @@
 <button id="analyze-paste">Load and analyze PGN</button>
 </details>
 <div class="controls">
+<label>Analysis engine
+<select id="analysis-mode"><option value="full" selected>Stockfish 19 · Full</option><option value="lite">Stockfish 19 · Lite</option></select></label>
 <label>Engine time per position
 <select id="analysis-time"><option value="250">Quick · 0.25 s</option><option value="750" selected>Balanced · 0.75 s</option><option value="1500">Deep · 1.5 s</option></select></label>
 <button id="analysis-start" class="primary">Analyze loaded PGN</button>
 <button id="analysis-stop" disabled>Stop analysis</button>
+</div>
+<div id="full-engine-file" hidden>
+<label>Full engine file <input id="wasm-file" type="file" accept=".wasm,application/wasm"></label>
+<p class="muted">Select <code>engine/stockfish-19-single.wasm</code> from the downloaded repository. Lite works without this file.</p>
 </div>
 <p id="analysis-status" role="status">Load a PGN or analyze the extracted game.</p>
 <progress id="analysis-progress" value="0" max="1"></progress>
 <div id="analysis-summary" class="analysis-summary"></div>
 </div>
 <div class="controls review-nav"><button id="analysis-first" aria-label="First position">|‹</button><button id="analysis-prev" aria-label="Previous move">‹</button><button id="analysis-next" aria-label="Next move">›</button><button id="analysis-last" aria-label="Last position">›|</button><span id="analysis-index"></span></div>
+<div class="variation-tools">
+<button id="explore-current" disabled>Explore engine line</button>
+<button id="return-game" hidden>Return to game</button>
+<label>Promote pawn to <select id="promotion-choice"><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label>
+<p class="muted">Click or drag a piece to explore legal moves.</p>
+</div>
 <div id="analysis-detail" class="analysis-detail" aria-live="polite">Select a move after analysis.</div>
 <h3>Evaluation</h3>
 <div class="graph-wrap"><svg id="eval-graph" viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Position evaluation graph, white advantage above the center line"></svg></div>

@@ -35,7 +35,24 @@ main{padding:16px 28px 28px}
 .analysis-layout{grid-template-columns:minmax(0,1.85fr) minmax(290px,.85fr);gap:clamp(18px,2.5vw,36px);margin-top:18px}
 .analysis-board-area,.analysis-sidebar{min-width:0}
 .board{border:0;border-radius:4px;background:#996343;box-shadow:0 0 0 1px #65513f,0 8px 24px #0003;overflow:hidden}
-.analysis-board-area .board{width:min(100%,860px,calc(100dvh - 245px));min-width:0;max-width:none;margin:0 auto}
+.analysis-board-area{display:flex;align-items:stretch;gap:8px;width:min(100%,904px,calc(100dvh - 201px));margin:0 auto}
+.analysis-board-area .board{width:calc(100% - 48px);flex:0 0 calc(100% - 48px);min-width:0;max-width:none;margin:0}
+.advantage-bar{position:relative;flex:0 0 40px;overflow:hidden;border:1px solid #59616a;border-radius:5px;background:#24272b}
+.advantage-white{position:absolute;bottom:0;left:0;width:100%;height:50%;background:#f3f0e9;transition:height .2s ease}
+#advantage-value{position:absolute;bottom:6px;left:0;width:100%;text-align:center;color:#22262b;font:700 10px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.advantage-bar.black-ahead #advantage-value{top:6px;bottom:auto;color:#f3f0e9}
+#analysis-board{touch-action:none;user-select:none}
+#analysis-board .cell{border:0;border-radius:0;padding:0;cursor:pointer}
+#analysis-board .cell:focus-visible{outline:3px solid #62d8db;outline-offset:-3px;z-index:3}
+#analysis-board .cell.piece-selected{box-shadow:inset 0 0 0 4px #eabf49}
+#analysis-board .cell.legal-target::after{content:"";position:absolute;z-index:2;width:26%;aspect-ratio:1;border-radius:50%;background:#30282065;pointer-events:none}
+#analysis-board .cell.capture-target::after{width:90%;background:transparent;border:4px solid #30282080}
+.variation-tools{margin:0 0 12px}
+.variation-tools label{display:block;margin-top:8px;color:#b8c0c6}
+.variation-tools .muted{margin:5px 0}
+@media(prefers-reduced-motion:reduce){.advantage-white{transition:none}}
+#full-engine-file{padding:10px;background:#171c22;border-radius:8px;margin:8px 0}
+#full-engine-file input{display:block;max-width:100%;margin-top:5px}
 .cell{position:relative;display:grid;place-items:center;overflow:hidden;line-height:1}
 .cell.light{background:#f0d9b5}
 .cell.dark{background:#a47150}
@@ -80,7 +97,7 @@ main{padding:16px 28px 28px}
   .analysis-sidebar > *{order:1}
   .analysis-settings{order:-1}
   .analysis-board-area{order:0}
-  .analysis-board-area .board{width:min(100%,650px)}
+  .analysis-board-area{width:min(100%,694px)}
   .analysis-moves{max-height:300px}
 }
 @media(max-width:480px){

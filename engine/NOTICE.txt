@@ -1,7 +1,10 @@
-Stockfish.js 17.1.0, lite single-threaded build
-Copyright and licensing notices are in the JavaScript header and Copying.txt (GPL-3.0).
+Stockfish.js 19.0.2, Stockfish 19, single-threaded full and lite WebAssembly builds
+Copyright and licensing notices are in the JavaScript headers and Copying.txt (GPLv3).
 
-Exact package source: https://github.com/nmrugg/stockfish.js/tree/602fd7e1a571a2be71f242942db90483731f2a1f
-Package: https://www.npmjs.com/package/stockfish/v/17.1.0
-Upstream engine: https://github.com/official-stockfish/Stockfish
-The engine is distributed separately from the MIT-licensed application code.
+Source for the distributed builds: https://github.com/nmrugg/stockfish.js/tree/v19.0.2
+Release: https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2
+Package: https://www.npmjs.com/package/stockfish/v/19.0.2
+Upstream engine: https://github.com/official-stockfish/Stockfish/tree/sf_19
+
+The app redirects the browser loader to the selected local WASM file at runtime.
+The distributed engine files are unchanged. The app code is MIT licensed.

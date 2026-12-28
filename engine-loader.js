@@ -1,29 +1,43 @@
 // Stockfish runs in a separate worker so the interface stays responsive.
 const LocalEngine=(()=>{
-  const stem='stockfish-17.1-lite-single-03e3232';
-  async function worker(){
-    let js,base64;
+  async function worker(mode,file){
+    const stem=mode==='full'?'stockfish-19-single':'stockfish-19-lite-single';
+    let js,wasm;
     if(typeof StockfishAssets!=='undefined'){
-      js=StockfishAssets.js;base64=StockfishAssets.wasm;
+      js=mode==='full'?StockfishAssets.fullJs:StockfishAssets.js;
+      if(mode!=='full'){
+        wasm=Uint8Array.from(atob(StockfishAssets.wasm),c=>c.charCodeAt(0)).buffer;
+      }
     }else{
       if(location.protocol==='file:')throw Error('Open standalone.html for offline analysis, or serve this directory over HTTP.');
-      const [j,w]=await Promise.all([fetch('engine/'+stem+'.js'),fetch('engine/'+stem+'.wasm')]);
-      if(!j.ok||!w.ok)throw Error('Stockfish files could not be loaded.');
+      const j=await fetch('engine/'+stem+'.js');
+      if(!j.ok)throw Error('Stockfish files could not be loaded.');
       js=await j.text();
-      const bytes=new Uint8Array(await w.arrayBuffer());
-      let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
-      base64=btoa(binary);
     }
-    // Supply the bundled WASM directly. This also works from a file:// page.
-    const patched=js.replaceAll('r={locateFile:','r={wasmBinary:self.__sfWasm,locateFile:');
-    const prefix='self.__sfWasm=Uint8Array.from(atob("'+base64+'"),c=>c.charCodeAt(0));\n';
-    const url=URL.createObjectURL(new Blob([prefix,patched],{type:'text/javascript'}));
-    try{return {worker:new Worker(url),url};}
-    catch(e){URL.revokeObjectURL(url);throw e;}
+    if(!wasm){
+      if(location.protocol==='file:'){
+        if(!file||file.size!==99169054)throw Error('Select the Stockfish 19 full WASM file, or choose Lite.');
+        wasm=await file.arrayBuffer();
+      }else{
+        const response=await fetch('engine/'+stem+'.wasm');
+        if(!response.ok)throw Error('Stockfish WASM could not be loaded.');
+        wasm=await response.arrayBuffer();
+      }
+    }
+    // Transfer the local WASM to the worker, including on file:// pages.
+    const needle='return fetch(e).then(function(e){var r=Date.now();';
+    if(!js.includes(needle))throw Error('Unsupported Stockfish loader.');
+    const patched=js.replace(needle,'return Promise.resolve(new Response(self.__sfWasm,{headers:{"Content-Type":"application/wasm"}})).then(function(e){var r=Date.now();');
+    const url=URL.createObjectURL(new Blob(['self.onmessage=function(event){self.__sfWasm=event.data;self.onmessage=null;\n',patched,'\n};'],{type:'text/javascript'}));
+    const release=()=>URL.revokeObjectURL(url);
+    try{
+      const worker=new Worker(url);worker.postMessage(wasm,[wasm]);return {worker,release};
+    }
+    catch(e){release();throw e;}
   }
   class Engine{
-    constructor(w,url){
-      this.w=w;this.url=url;this.waiter=null;
+    constructor(w,release){
+      this.w=w;this.release=release;this.waiter=null;
       w.onmessage=e=>{
         for(const line of String(e.data).split(/\r?\n/))if(line&&this.waiter)this.waiter.line(line);
       };
@@ -70,11 +84,11 @@ const LocalEngine=(()=>{
       },Math.max(60000,ms*10));
     }
     close(){
-      this.fail(Error('Analysis stopped.'));this.w.terminate();URL.revokeObjectURL(this.url);
+      this.fail(Error('Analysis stopped.'));this.w.terminate();this.release();
     }
   }
-  async function create(){
-    const {worker:w,url}=await worker(),e=new Engine(w,url);
+  async function create(mode,file){
+    const {worker:w,release}=await worker(mode,file),e=new Engine(w,release);
     try{await e.init();return e;}catch(err){e.close();throw err;}
   }
   return {create};

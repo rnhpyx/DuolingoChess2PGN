@@ -1,6 +1,12 @@
 const assert=require('node:assert/strict');
 global.Chess=require('./chess.js');
 const A=require('./analysis-core.js');
+assert.equal(A.whitePercent(null),50);
+assert.equal(A.whitePercent({cp:0}),50);
+assert.ok(A.whitePercent({cp:100})>50);
+assert.ok(A.whitePercent({cp:-100})<50);
+assert.equal(A.whitePercent({mate:3}),98);
+assert.equal(A.whitePercent({mate:-2}),2);
 const game=A.parse('[Event "Test"]\n\n1. e4 {comment} e5 2. Nf3 (2. Bc4) Nc6 3. Bb5 a6 *');
 assert.equal(game.moves.length,6);
 assert.equal(game.moves[0].uci,'e2e4');
