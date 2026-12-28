@@ -4,6 +4,16 @@ Download [standalone.html](standalone.html) and open it in a current Edge or Chr
 
 For development, open [index.html](index.html) or run `node build-standalone.js` after changing the source files to rebuild the portable version.
 
+## Analyze a game
+
+After conversion, click **Analyze this PGN**. You can also expand **Analyze a different PGN**, paste a game and click **Load and analyze PGN**. The analysis runs locally with Stockfish. No account or upload is required.
+
+Select a move or click the evaluation graph to inspect the position, evaluation and suggested engine line. Positive evaluations favor White. Choose a longer time per position for a deeper search. Analysis takes roughly that time multiplied by the number of positions, plus startup and processing time. You can stop it at any point.
+
+The labels are app heuristics, independent of Chess.com. **Brilliant** flags a sound-looking material sacrifice in the engine's immediate reply, **Great** flags a best move with a large gap to the second choice, and the remaining labels use the engine's preferred move and estimated evaluation loss. A sacrifice can be missed or mislabeled, and short searches can change their assessment. Review the suggested line before drawing conclusions.
+
+The bundled Stockfish.js engine is distributed under GPLv3. See [engine/NOTICE.txt](engine/NOTICE.txt) and [engine/Copying.txt](engine/Copying.txt) for its license and source information. The app's own code remains MIT licensed. The standalone file includes the engine and is therefore larger than the source HTML.
+
 ## Convert a recording
 
 1. Choose your MP4. Seek to a clear frame showing the standard starting position before the first move.
@@ -23,6 +33,6 @@ The board must remain fixed and show the standard starting position. Arrows, pop
 
 ## Tests
 
-With Node.js installed, run `node test-chess.js`, `node test-vision.js` and `node test-mp4.js` from this directory to check legal moves, synthetic piece recognition and MP4 timing.
+With Node.js installed, run `node test-chess.js`, `node test-vision.js`, `node test-mp4.js` and `node test-analysis.js` from this directory to check legal moves, synthetic piece recognition, MP4 timing and analysis labels.
 
 An optional offline recording diagnostic requires Python with OpenCV and NumPy. Run `node test-recording.cjs video.mp4 x y width height w|b [output.pgn]`, using the board rectangle in source-video pixels and the side at the bottom. It reports the first review pause and can save the extracted PGN. Recordings stay local.

@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict');
+global.Chess=require('./chess.js');
+const A=require('./analysis-core.js');
+const game=A.parse('[Event "Test"]\n\n1. e4 {comment} e5 2. Nf3 (2. Bc4) Nc6 3. Bb5 a6 *');
+assert.equal(game.moves.length,6);
+assert.equal(game.moves[0].uci,'e2e4');
+assert.equal(A.fen(game.positions[0]),'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+assert.equal(A.lineSan(game.positions[0],['e2e4','e7e5','g1f3']),'e4 e5 Nf3');
+assert.throws(()=>A.parse('1. e5'),/Cannot read move/);
+assert.throws(()=>A.parse('[FEN "x"]\n1. e4'),/standard starting/);
+const one=A.parse('1. e4');
+function classify(best,second,after,pv='e2e4'){
+  return A.classify(one,0,[{lines:[{score:{cp:best},pv:[pv]},{score:{cp:second},pv:['d2d4']}]},
+    {lines:[{score:{cp:after},pv:['e7e5']}]}]);
+}
+assert.equal(classify(30,0,30).label,'Best');
+assert.equal(classify(100,0,100).label,'Great');
+for(const [loss,label] of [[20,'Good'],[50,'Inaccuracy'],[100,'Mistake'],[200,'Blunder']])
+  assert.equal(classify(loss,0,0,'d2d4').label,label);
+const sac=A.parse('1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Nxd5 6. Nxf7 Kxf7');
+const i=10,analyses=[];
+analyses[i]={lines:[{score:{cp:50},pv:[sac.moves[i].uci]}]};
+analyses[i+1]={lines:[{score:{cp:45},pv:[sac.moves[i+1].uci]}]};
+assert.equal(A.classify(sac,i,analyses).label,'Brilliant');
+console.log('Analysis tests passed.');

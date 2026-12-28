@@ -1,0 +1,90 @@
+// PGN parsing, UCI conversion and transparent move classification.
+const AnalysisCore=(()=>{
+  const value={p:1,n:3,b:3,r:5,q:9,k:0};
+  function fen(s){
+    const rows=[];
+    for(let r=0;r<8;r++){
+      let row='',empty=0;
+      for(const p of s.b.slice(r*8,r*8+8)){
+        if(!p)empty++;
+        else {if(empty)row+=empty;empty=0;row+=p;}
+      }
+      if(empty)row+=empty;rows.push(row);
+    }
+    return rows.join('/')+' '+s.turn+' '+(s.rights||'-')+' '+(s.ep<0?'-':Chess.square(s.ep))+' '+s.half+' '+s.full;
+  }
+  const uci=m=>Chess.square(m.from)+Chess.square(m.to)+(m.promo||'');
+  function fromUci(s,text){
+    return Chess.legal(s).find(m=>uci(m)===text);
+  }
+  function parse(text){
+    if(/\[FEN\s+"/i.test(text))throw Error('Only games from the standard starting position are supported.');
+    text=text.replace(/^\s*\[[^\n\r]*\]\s*$/gm,'').replace(/;[^\n\r]*/g,'');
+    let clean='',braces=0,variation=0;
+    for(const c of text){
+      if(c==='{'&&!variation){braces++;continue;}
+      if(braces){if(c==='}')braces--;continue;}
+      if(c==='('){variation++;continue;}
+      if(c===')'&&variation){variation--;continue;}
+      if(!variation)clean+=c;
+    }
+    const tokens=clean.replace(/\d+\.(?:\.\.)?/g,' ').replace(/\$\d+/g,' ').trim().split(/\s+/)
+      .filter(t=>t&&!['1-0','0-1','1/2-1/2','*','e.p.'].includes(t));
+    if(!tokens.length)throw Error('Paste a PGN with at least one move.');
+    const positions=[Chess.initial()],moves=[];
+    const normalize=s=>s.replace(/0/g,'O').replace(/[+#?!]+$/g,'');
+    for(const token of tokens){
+      const s=positions.at(-1),all=Chess.legal(s);
+      const m=all.find(m=>normalize(Chess.san(s,m,all))===normalize(token));
+      if(!m)throw Error('Cannot read move '+(moves.length+1)+': '+token);
+      moves.push({san:Chess.san(s,m,all),uci:uci(m),side:s.turn,m});
+      positions.push(Chess.apply(s,m));
+    }
+    return {positions,moves};
+  }
+  function lineSan(s,pv,max=8){
+    const out=[];
+    for(const u of (pv||[]).slice(0,max)){
+      const m=fromUci(s,u);if(!m)break;
+      out.push(Chess.san(s,m));s=Chess.apply(s,m);
+    }
+    return out.join(' ');
+  }
+  function material(s,side){
+    return s.b.reduce((n,p)=>n+(p?(Chess.color(p)===side?1:-1)*value[p.toLowerCase()]:0),0);
+  }
+  function numeric(score){
+    if(!score)return 0;
+    if(score.mate!==undefined)return Math.sign(score.mate||-1)*(10000-Math.min(99,Math.abs(score.mate))*10);
+    return score.cp||0;
+  }
+  function display(score){
+    if(!score)return '—';
+    if(score.mate!==undefined)return (score.mate<0?'−':'')+'M'+Math.abs(score.mate);
+    const v=(score.cp||0)/100;return (v>0?'+':'')+v.toFixed(2);
+  }
+  function classify(game,i,analyses){
+    const move=game.moves[i],before=analyses[i],after=analyses[i+1];
+    if(!before?.lines?.length||!after?.lines?.length)return null;
+    const sign=move.side==='w'?1:-1, best=before.lines[0], reply=after.lines[0];
+    const b=numeric(best.score)*sign,a=numeric(reply.score)*sign;
+    const isBest=best.pv[0]===move.uci,loss=isBest?0:Math.max(0,Math.min(1000,b-a));
+    let afterReply=game.positions[i+1],replyMove=fromUci(afterReply,reply.pv[0]||'');
+    const initial=material(game.positions[i],move.side);
+    if(replyMove)afterReply=Chess.apply(afterReply,replyMove);
+    const sacrifice=replyMove?initial-material(afterReply,move.side):0;
+    const sound=sacrifice>=2&&loss<=30&&a>=-100&&Chess.legal(game.positions[i]).length>1;
+    let label,reason;
+    if(sound){label='Brilliant';reason='Offers at least '+sacrifice+' points of material after the engine’s reply, while keeping a sound evaluation.';}
+    else if(isBest&&before.lines[1]&&b-numeric(before.lines[1].score)*sign>=80){
+      label='Great';reason='The engine prefers this move by at least 0.80 over its second choice.';
+    }else if(isBest){label='Best';reason='The engine’s first choice at the selected analysis budget.';}
+    else if(loss<=25){label='Good';reason='Keeps the evaluation close to the engine’s best choice.';}
+    else if(loss<=70){label='Inaccuracy';reason='Gives up a small amount of the engine’s estimated advantage.';}
+    else if(loss<=150){label='Mistake';reason='Gives up a significant part of the estimated advantage.';}
+    else {label='Blunder';reason='The engine sees a large loss of advantage after this move.';}
+    return {label,reason,loss,isBest,sacrifice,best:best.pv[0],before:best.score,after:reply.score};
+  }
+  return {fen,uci,fromUci,parse,lineSan,material,numeric,display,classify};
+})();
+if(typeof module!=='undefined')module.exports=AnalysisCore;

@@ -1,0 +1,7 @@
+Stockfish.js 17.1.0, lite single-threaded build
+Copyright and licensing notices are in the JavaScript header and Copying.txt (GPL-3.0).
+
+Exact package source: https://github.com/nmrugg/stockfish.js/tree/602fd7e1a571a2be71f242942db90483731f2a1f
+Package: https://www.npmjs.com/package/stockfish/v/17.1.0
+Upstream engine: https://github.com/official-stockfish/Stockfish
+The engine is distributed separately from the MIT-licensed application code.
