@@ -64,4 +64,9 @@ const detected=vm.runInContext(`
   found
 `,sandbox);
 assert.equal(detected,'e4');
+// A feedback card covering a rank must not become a move or a review prompt.
+const covered=frame.slice();
+for(let i=56;i<64;i++)covered[i]=new Float32Array(800);
+sandbox.covered=covered;
+assert.equal(vm.runInContext("analyzeFrame(covered,2,{prev:null,stableSince:0})?.occluded",sandbox),true);
 console.log('Vision tests passed.');

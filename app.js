@@ -179,8 +179,15 @@ function analyzeFrame(frame,t,track){
   if(motion>.045)track.stableSince=t;
   const d=distances(baseline,frame), sorted=d.slice().sort((a,b)=>b-a);
   track.prev=frame;
-  if(sorted[0]<=.075||sorted[1]<=.045){track.candidate=null;return null;}
+  if(sorted[0]<=.075||sorted[1]<=.045){track.candidate=null;track.occluded=false;return null;}
   const opts=ranked(frame), best=opts[0], second=opts[1];
+  const rowChanges=Array.from({length:8},(_,r)=>d.slice(r*8,r*8+8).filter(v=>v>=.075).length);
+  // Feedback cards can cover a whole rank while the position stays unchanged.
+  if((!best||best.score<.075)&&rowChanges.some(n=>n>=4)){
+    track.candidate=null;track.stableSince=t;track.occluded=true;
+    return {occluded:true};
+  }
+  track.occluded=false;
   const key=best?JSON.stringify(best.seq[0]):'';
   if(best&&best.score>.075&&(!second||best.score-second.score>.035)&&!best.seq[0].promo){
     if(track.candidate?.key!==key)track.candidate={key,since:t};
@@ -227,11 +234,14 @@ async function scan(){
       cursor=t;$('progress').value=t/video.duration;status('Scanning '+t.toFixed(2)+' / '+video.duration.toFixed(2)+' s');
       const decision=analyzeFrame(frame,t,track);
       if(decision?.seq)recordSequence(decision.seq,frame,t);
+      else if(decision?.occluded)status('Scanning '+t.toFixed(2)+' s. Waiting for the board to clear.');
       else if(decision?.candidates){review(frame,t,'The position needs verification',decision.candidates);break;}
     }
     if(!pending){
       if(!stopRequested)cursor=end;
-      status(stopRequested?'Scan stopped. Resume to continue.':'Scan finished. Review the move list before export.');
+      status(stopRequested?'Scan stopped. Resume to continue.':track.occluded?
+        'Scan ended with the board obscured. Check the final position before export.':
+        'Scan finished. Review the move list before export.');
     }
   }catch(e){status(e.message+' Resume after checking the video.');}
   finally{running=false;render();}
