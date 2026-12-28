@@ -84,6 +84,14 @@
 <button id="return-game" hidden>Return to game</button>
 <label>Promote pawn to <select id="promotion-choice"><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label>
 <p class="muted">Click or drag a piece to explore legal moves.</p>
+<p class="muted">The engine line starts before the selected game move.</p>
+</div>
+<div class="opening-card" aria-live="polite">
+<div class="eyebrow" id="opening-context">GAME OPENING</div>
+<h3 id="opening-name">No opening identified yet</h3>
+<p id="opening-info" class="muted">Play or select moves to identify the opening.</p>
+<p id="opening-idea" hidden></p>
+<details id="opening-line" hidden><summary>Opening moves</summary><p id="opening-moves"></p></details>
 </div>
 <div id="analysis-detail" class="analysis-detail" aria-live="polite">Select a move after analysis.</div>
 <h3>Evaluation</h3>
@@ -97,5 +105,5 @@
 </section>
 </main>
 <script src="chess.js"></script><script src="pieces.js"></script><script src="vision.js"></script><script src="mp4.js"></script><script src="app.js"></script>
-<script src="analysis-core.js"></script><script src="engine-loader.js"></script><script src="analysis-ui.js"></script>
+<script src="analysis-core.js"></script><script src="opening-data.js"></script><script src="opening.js"></script><script src="engine-loader.js"></script><script src="analysis-ui.js"></script>
 </body></html>

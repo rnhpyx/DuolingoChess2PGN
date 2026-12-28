@@ -10,6 +10,10 @@ After conversion, click **Analyze this PGN**. You can also expand **Analyze a di
 
 Select a move or click the evaluation graph to inspect the position, evaluation and suggested engine line. The vertical advantage bar shows White's evaluation at the selected position. Positive evaluations favor White. Choose a longer time per position for a deeper search. Analysis takes roughly that time multiplied by the number of positions, plus startup and processing time. You can stop it at any point.
 
+The opening card identifies the most recent catalogued position in the first 20 moves of the game, including transpositions. It shows the ECO code, the matching moves and study notes for common opening families. Opening names come from the [Lichess chess-openings dataset](https://github.com/lichess-org/chess-openings), distributed under CC0. The source TSV files and license are in `openings/`. Run `node build-openings.js` to regenerate the index.
+
+**Explore engine line** starts before the selected game move and shows the engine's recommended alternative for that turn. The variation controls let you step back to the decision point or forward through the continuation.
+
 Click or drag pieces on the analysis board to explore legal moves. Highlighted squares show legal destinations. Use **Explore this suggested line** to start from the position before a selected move, or **Explore engine line** for the current position. Step through the variation and click **Return to game** to restore the PGN. Exploratory positions are not evaluated or saved to the PGN.
 
 Stockfish 19 Full and Lite run locally in a browser worker. Full uses the larger network and is the default. When opening standalone.html directly from disk, select `engine/stockfish-19-single.wasm` in the Full engine file picker once per page load. Lite is embedded in standalone.html and needs no additional file. When served over HTTP, both files load automatically. Full is a single-threaded browser build and can be slower than native Stockfish.
@@ -39,6 +43,6 @@ The board must remain fixed and show the standard starting position. Arrows, pop
 
 ## Tests
 
-With Node.js installed, run `node test-chess.js`, `node test-vision.js`, `node test-mp4.js` and `node test-analysis.js` from this directory to check legal moves, synthetic piece recognition, MP4 timing and analysis labels.
+With Node.js installed, run `node test-chess.js`, `node test-vision.js`, `node test-mp4.js`, `node test-analysis.js` and `node test-opening.js` from this directory to check legal moves, synthetic piece recognition, MP4 timing, analysis labels and opening identification.
 
 An optional offline recording diagnostic requires Python with OpenCV and NumPy. Run `node test-recording.cjs video.mp4 x y width height w|b [output.pgn]`, using the board rectangle in source-video pixels and the side at the bottom. It reports the first review pause and can save the extracted PGN. Recordings stay local.

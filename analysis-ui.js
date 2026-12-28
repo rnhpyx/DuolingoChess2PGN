@@ -4,6 +4,7 @@
   const pieceNames={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
   let game=null,results=[],selected=0,engine=null,busy=false,runId=0,variation=null,picked=-1;
   function message(s){el('analysis-status').textContent=s;}
+  function lineBase(){return Math.max(0,selected-1);}
   function controls(){
     for(const id of ['analysis-start','analyze-current','analyze-paste','analysis-time','analysis-mode','wasm-file'])el(id).disabled=busy;
     el('analysis-stop').disabled=!busy;
@@ -12,7 +13,7 @@
     el('analysis-first').disabled=el('analysis-prev').disabled=atStart;
     el('analysis-next').disabled=el('analysis-last').disabled=atEnd;
     el('return-game').hidden=!variation;
-    el('explore-current').disabled=!!variation||!results[selected]?.lines?.[0]?.pv?.length;
+    el('explore-current').disabled=!!variation||!results[lineBase()]?.lines?.[0]?.pv?.length;
   }
   function select(i){
     if(!game)return;
@@ -24,7 +25,7 @@
   }
   function openVariation(base,pv=[]){
     const start=game?game.positions[base]:Chess.initial();
-    variation={base,states:[start],moves:[],step:0};
+    variation={base,states:[start],moves:[],step:0,engineLine:true};
     let s=start;
     for(const u of pv.slice(0,24)){
       const m=AnalysisCore.fromUci(s,u);if(!m)break;
@@ -78,11 +79,33 @@
     const description=score?'White’s evaluation '+value:'Not evaluated';
     bar.setAttribute('aria-valuetext',description);bar.title=description;
   }
+  function updateOpening(){
+    let positions=game?game.positions.slice(0,41):[Chess.initial()];
+    let moves=game?game.moves.slice(0,40):[];
+    el('opening-context').textContent=variation?'VARIATION OPENING':'GAME OPENING';
+    if(variation){
+      positions=(game?game.positions.slice(0,variation.base+1):[Chess.initial()])
+        .concat(variation.states.slice(1,variation.step+1));
+      moves=(game?game.moves.slice(0,variation.base):[]).concat(variation.moves.slice(0,variation.step));
+    }
+    const match=Opening.lookup(positions),name=el('opening-name'),info=el('opening-info'),idea=el('opening-idea');
+    if(!match){
+      name.textContent='No opening identified yet';info.textContent='Play or select moves to identify the opening.';
+      idea.hidden=true;el('opening-line').hidden=true;return;
+    }
+    name.textContent=match.name;
+    const line=moves.slice(0,match.ply).map((m,i)=>(i%2?'':(Math.floor(i/2)+1)+'. ')+m.san).join(' ');
+    const ply=match.ply-1;
+    info.textContent='ECO '+match.eco+' · Matched at '+(Math.floor(ply/2)+1)+(ply%2?'... ':'. ')+moves[ply].san;
+    el('opening-line').hidden=false;el('opening-moves').textContent=line;
+    const explanation=Opening.idea(match.name);
+    idea.textContent=explanation;idea.hidden=!explanation;
+  }
   function engineOptions(){
     el('full-engine-file').hidden=!(el('analysis-mode').value==='full'&&location.protocol==='file:');
   }
   function renderPosition(){
-    updateAdvantage();
+    updateAdvantage();updateOpening();
     const board=el('analysis-board');board.replaceChildren();
     const s=position(),last=variation?(variation.moves[variation.step-1]?.m||null):(game&&selected?game.moves[selected-1].m:null);
     for(let i=0;i<64;i++){
@@ -105,7 +128,8 @@
     el('analysis-index').textContent=variation?'Variation '+variation.step+' / '+variation.moves.length:selected===0?'Starting position':'After '+moveName(selected-1);
     if(variation){
       const detail=el('analysis-detail');detail.replaceChildren();
-      const h=document.createElement('h3');h.textContent='Exploring variation';detail.append(h);
+      const h=document.createElement('h3');h.textContent=variation.engineLine&&game&&variation.base<game.moves.length
+        ?'Engine line before '+moveName(variation.base):'Exploring variation';detail.append(h);
       const p=document.createElement('p');p.textContent=variation.moves.slice(0,variation.step).map(m=>m.san).join(' ')||'Choose a legal move on the board.';detail.append(p);
       const note=document.createElement('p');note.textContent='Exploratory positions are not evaluated. Return to game to restore the review.';detail.append(note);
       return;
@@ -228,7 +252,9 @@
   el('analysis-next').onclick=()=>variation?variationStep(variation.step+1):select(selected+1);
   el('analysis-last').onclick=()=>variation?variationStep(variation.moves.length):select(game?.moves.length||0);
   el('return-game').onclick=returnGame;
-  el('explore-current').onclick=()=>openVariation(selected,results[selected]?.lines?.[0]?.pv||[]);
+  el('explore-current').onclick=()=>{
+    const base=lineBase();openVariation(base,results[base]?.lines?.[0]?.pv||[]);
+  };
   const board=el('analysis-board');let down=null;
   const square=target=>{const cell=target?.closest?.('.cell');return cell&&board.contains(cell)?Number(cell.dataset.square):-1;};
   board.addEventListener('pointerdown',e=>{

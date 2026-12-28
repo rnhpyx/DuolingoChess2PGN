@@ -50,6 +50,10 @@ main{padding:16px 28px 28px}
 .variation-tools{margin:0 0 12px}
 .variation-tools label{display:block;margin-top:8px;color:#b8c0c6}
 .variation-tools .muted{margin:5px 0}
+.opening-card{padding:12px 14px;margin:12px 0;background:#26312f;border:1px solid #43574f;border-radius:10px}
+.opening-card h3{margin:4px 0 6px}
+.opening-card p:last-child{margin-bottom:0}
+.opening-card summary{cursor:pointer;color:#a8caff;font-size:13px}
 @media(prefers-reduced-motion:reduce){.advantage-white{transition:none}}
 #full-engine-file{padding:10px;background:#171c22;border-radius:8px;margin:8px 0}
 #full-engine-file input{display:block;max-width:100%;margin-top:5px}
